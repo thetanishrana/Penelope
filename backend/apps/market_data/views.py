@@ -22,7 +22,6 @@ from apps.briefings.models import Catalyst
 from apps.briefings.serializers import CatalystSerializer
 from apps.market_data.models import DailyBar, Stock
 from apps.market_data.serializers import (
-    DailyBarChartSerializer,
     DailyBarSerializer,
     MarketIndexSerializer,
     StockListSerializer,

@@ -7,8 +7,6 @@ bars endpoint, and health check.
 
 from datetime import date, timedelta
 from decimal import Decimal
-from unittest.mock import patch
-
 import pytest
 from django.db import IntegrityError
 from rest_framework import status as http_status
@@ -370,7 +368,7 @@ class TestBarsEndpoint:
         DailyBarFactory(stock=stock, time=today)
 
         response = auth_client.get(
-            f"/api/v1/stocks/BAR1/bars/",
+            "/api/v1/stocks/BAR1/bars/",
             {"start_date": (today - timedelta(days=1)).isoformat(),
              "end_date": today.isoformat()},
         )
@@ -393,7 +391,7 @@ class TestBarsEndpoint:
 
         # Only request the last 10 days.
         response = auth_client.get(
-            f"/api/v1/stocks/BAR2/bars/",
+            "/api/v1/stocks/BAR2/bars/",
             {
                 "start_date": (today - timedelta(days=10)).isoformat(),
                 "end_date": today.isoformat(),
@@ -405,9 +403,9 @@ class TestBarsEndpoint:
 
     @pytest.mark.django_db
     def test_bars_invalid_date_format(self, auth_client):
-        stock = StockFactory(ticker="BAR3")
+        StockFactory(ticker="BAR3")
         response = auth_client.get(
-            f"/api/v1/stocks/BAR3/bars/",
+            "/api/v1/stocks/BAR3/bars/",
             {"start_date": "not-a-date"},
         )
         assert response.status_code == http_status.HTTP_400_BAD_REQUEST
@@ -421,7 +419,7 @@ class TestBarsEndpoint:
         DailyBarFactory(stock=stock, time=today - timedelta(days=50))
 
         response = auth_client.get(
-            f"/api/v1/stocks/BAR4/bars/"
+            "/api/v1/stocks/BAR4/bars/"
         )
         assert response.status_code == http_status.HTTP_200_OK
         assert len(response.data) == 2

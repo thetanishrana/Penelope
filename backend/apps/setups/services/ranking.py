@@ -20,7 +20,7 @@ from typing import Optional
 import pandas as pd
 from django.utils import timezone
 
-from apps.market_data.models import DailyBar, Stock
+from apps.market_data.models import DailyBar
 from apps.setups.models import Setup, SetupType
 from apps.setups.services.pattern_detectors.base import BasePatternDetector, PatternResult
 from apps.setups.services.pattern_detectors.bearish_engulfing import BearishEngulfingDetector

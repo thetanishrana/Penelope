@@ -20,8 +20,6 @@ from collections import defaultdict
 from decimal import Decimal
 from typing import Optional
 
-from django.db.models import Sum
-
 from apps.market_data.models import DailyBar
 from apps.trades.models import TradePlan, TradeStatus
 
