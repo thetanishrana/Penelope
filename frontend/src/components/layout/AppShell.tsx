@@ -113,7 +113,7 @@ export function AppShell({ children }: AppShellProps) {
             onClick={() => setCollapsed(!collapsed)}
             className={cn(
               "rounded-md p-1.5 transition-colors",
-              "hover:bg-white/10",
+              "hover:bg-[var(--sidebar-hover)]",
               collapsed && "mx-auto",
             )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
@@ -144,10 +144,10 @@ export function AppShell({ children }: AppShellProps) {
                     className={({ isActive }) =>
                       cn(
                         "relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                        "hover:bg-white/10",
+                        "hover:bg-[var(--sidebar-hover)]",
                         isActive
-                          ? "text-white"
-                          : "text-[var(--text-secondary)] hover:text-white",
+                          ? "text-[var(--text-inverse)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text-inverse)]",
                         collapsed && "justify-center px-2",
                       )
                     }
@@ -157,7 +157,7 @@ export function AppShell({ children }: AppShellProps) {
                         {isActive && (
                           <motion.div
                             layoutId="sidebar-active"
-                            className="absolute inset-0 rounded-md bg-white/15"
+                            className="absolute inset-0 rounded-md bg-[var(--sidebar-active)]"
                             transition={{
                               type: "spring",
                               damping: 25,
@@ -169,7 +169,7 @@ export function AppShell({ children }: AppShellProps) {
                         {!collapsed && (
                           <>
                             <span className="relative flex-1">{item.label}</span>
-                            <kbd className="relative rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-[var(--text-tertiary)]">
+                            <kbd className="relative rounded border border-[var(--sidebar-border)] bg-[var(--sidebar-muted)] px-1.5 py-0.5 text-[10px] text-[var(--text-tertiary)]">
                               {item.shortcut}
                             </kbd>
                           </>
@@ -184,13 +184,13 @@ export function AppShell({ children }: AppShellProps) {
         </nav>
 
         {/* Bottom section */}
-        <div className="space-y-2 border-t border-white/10 p-2">
+        <div className="space-y-2 border-t border-[var(--sidebar-border)] p-2">
           {/* Cmd+K hint */}
           {!collapsed && (
             <div className="flex items-center gap-2 rounded-md px-3 py-2 text-xs text-[var(--text-tertiary)]">
               <Command className="h-3.5 w-3.5" />
               <span>
-                <kbd className="rounded border border-white/10 bg-white/5 px-1 py-0.5 text-[10px]">
+                <kbd className="rounded border border-[var(--sidebar-border)] bg-[var(--sidebar-muted)] px-1 py-0.5 text-[10px]">
                   {"\u2318"}K
                 </kbd>{" "}
                 Command palette
@@ -203,7 +203,7 @@ export function AppShell({ children }: AppShellProps) {
             <Tooltip content="Take a Tour" side="right">
               <button
                 onClick={startTour}
-                className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-white/10"
+                className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-[var(--sidebar-hover)]"
                 aria-label="Take a Tour"
               >
                 <Compass className="h-5 w-5 shrink-0" />
@@ -215,7 +215,7 @@ export function AppShell({ children }: AppShellProps) {
           ) : (
             <button
               onClick={startTour}
-              className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-white/10"
+              className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-[var(--sidebar-hover)]"
               aria-label="Take a Tour"
             >
               <Compass className="h-5 w-5 shrink-0" />
@@ -231,7 +231,7 @@ export function AppShell({ children }: AppShellProps) {
             <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right">
               <button
                 onClick={toggleTheme}
-                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-white/10 hover:text-white"
+                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
                 aria-label="Toggle theme"
               >
                 {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -240,7 +240,7 @@ export function AppShell({ children }: AppShellProps) {
           ) : (
             <button
               onClick={toggleTheme}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-white/10 hover:text-white"
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
               aria-label="Toggle theme"
             >
               {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
@@ -254,7 +254,7 @@ export function AppShell({ children }: AppShellProps) {
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               className={cn(
                 "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                "text-[var(--text-secondary)] hover:bg-white/10 hover:text-white",
+                "text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]",
                 collapsed && "justify-center px-2",
               )}
               aria-label="User menu"

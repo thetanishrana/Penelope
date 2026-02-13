@@ -60,6 +60,12 @@
   /* Borders (rgba for subtlety) */
   --border-primary: rgba(255, 255, 255, 0.06);
   --border-secondary: rgba(255, 255, 255, 0.10);
+
+  /* Sidebar */
+  --sidebar-hover: rgba(255, 255, 255, 0.10);
+  --sidebar-active: rgba(255, 255, 255, 0.15);
+  --sidebar-border: rgba(255, 255, 255, 0.10);
+  --sidebar-muted: rgba(255, 255, 255, 0.05);
 }
 
 /* ─── Light mode tokens ─── */
@@ -82,6 +88,12 @@
   /* Borders */
   --border-primary: rgba(0, 0, 0, 0.08);
   --border-secondary: rgba(0, 0, 0, 0.12);
+
+  /* Sidebar */
+  --sidebar-hover: rgba(0, 0, 0, 0.06);
+  --sidebar-active: rgba(0, 0, 0, 0.08);
+  --sidebar-border: rgba(0, 0, 0, 0.08);
+  --sidebar-muted: rgba(0, 0, 0, 0.04);
 }
 
 /* ─── Base styles ─── */
