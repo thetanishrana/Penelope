@@ -1,0 +1,575 @@
+"""
+Tests for the trades app.
+
+Covers PositionSizingService, PlanGeneratorService, RiskManagerService,
+and TradePlanViewSet (CRUD, activate, close, from-setup).
+"""
+
+from decimal import Decimal
+
+import pytest
+from rest_framework import status as http_status
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.market_data.factories import (
+    DailyBarFactory,
+    SetupFactory,
+    StockFactory,
+    TradePlanFactory,
+    UserFactory,
+)
+from apps.trades.models import TradePlan, TradeStatus
+from apps.trades.services.plan_generator import PlanGeneratorService
+from apps.trades.services.position_sizing import PositionSizingService
+from apps.trades.services.risk_manager import RiskManagerService
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def api_client():
+    return APIClient()
+
+
+@pytest.fixture
+def user(db):
+    return UserFactory(
+        account_size=Decimal("10000.00"),
+        default_risk_percent=Decimal("1.50"),
+    )
+
+
+@pytest.fixture
+def auth_client(api_client, user):
+    refresh = RefreshToken.for_user(user)
+    api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {refresh.access_token}")
+    return api_client
+
+
+# ---------------------------------------------------------------------------
+# PositionSizingService
+# ---------------------------------------------------------------------------
+
+
+class TestPositionSizingService:
+
+    def test_basic_position_sizing(self):
+        """$10,000 account, 1% risk, entry $50, stop $48 => risk=$100, shares=50."""
+        result = PositionSizingService.calculate_position_size(
+            account_size=10000,
+            risk_percent=1,
+            entry_price=50,
+            stop_loss=48,
+        )
+        assert result["risk_amount"] == Decimal("100.00")
+        assert result["shares"] == 50
+
+    def test_entry_equal_to_stop_raises_value_error(self):
+        """Entry <= stop should raise ValueError."""
+        with pytest.raises(ValueError, match="above stop loss"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000,
+                risk_percent=1,
+                entry_price=50,
+                stop_loss=50,
+            )
+
+    def test_entry_below_stop_raises_value_error(self):
+        """Entry below stop should raise ValueError."""
+        with pytest.raises(ValueError, match="above stop loss"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000,
+                risk_percent=1,
+                entry_price=48,
+                stop_loss=50,
+            )
+
+    def test_risk_above_5_percent_raises_value_error(self):
+        """Risk > 5% should raise ValueError."""
+        with pytest.raises(ValueError, match="between 0 and 5"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000,
+                risk_percent=6,
+                entry_price=50,
+                stop_loss=48,
+            )
+
+    def test_zero_risk_percent_raises_value_error(self):
+        """Risk percent = 0 should raise ValueError."""
+        with pytest.raises(ValueError, match="between 0 and 5"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000,
+                risk_percent=0,
+                entry_price=50,
+                stop_loss=48,
+            )
+
+    def test_with_target_price(self):
+        """Including target_price should yield a risk_reward_ratio."""
+        result = PositionSizingService.calculate_position_size(
+            account_size=10000,
+            risk_percent=1,
+            entry_price=50,
+            stop_loss=48,
+            target_price=54,
+        )
+        assert result["risk_reward_ratio"] == Decimal("2.00")
+
+    def test_capital_deployed(self):
+        """Capital deployed should be shares * entry_price."""
+        result = PositionSizingService.calculate_position_size(
+            account_size=10000,
+            risk_percent=1,
+            entry_price=50,
+            stop_loss=48,
+        )
+        expected_capital = Decimal("50") * Decimal("50")
+        assert result["capital_deployed"] == expected_capital.quantize(Decimal("0.01"))
+
+    def test_negative_account_size_raises(self):
+        with pytest.raises(ValueError, match="positive"):
+            PositionSizingService.calculate_position_size(
+                account_size=-1000,
+                risk_percent=1,
+                entry_price=50,
+                stop_loss=48,
+            )
+
+
+# ---------------------------------------------------------------------------
+# PlanGeneratorService
+# ---------------------------------------------------------------------------
+
+
+class TestPlanGeneratorService:
+
+    @pytest.mark.django_db
+    def test_generate_plan_from_setup(self, user):
+        """Creates a TradePlan from a Setup with correct values."""
+        stock = StockFactory(ticker="PLAN1")
+        setup = SetupFactory(
+            stock=stock,
+            suggested_entry=Decimal("100.0000"),
+            suggested_stop=Decimal("95.0000"),
+            suggested_target=Decimal("110.0000"),
+        )
+
+        plan = PlanGeneratorService.generate_plan_from_setup(user, setup)
+
+        assert plan.pk is not None
+        assert plan.stock == stock
+        assert plan.setup == setup
+        assert plan.entry_price == Decimal("100.0000")
+        assert plan.stop_loss == Decimal("95.0000")
+        assert plan.target_price == Decimal("110.0000")
+        assert plan.status == TradeStatus.PLANNED
+        assert plan.shares > 0
+        assert plan.risk_amount > 0
+        assert plan.risk_reward_ratio == Decimal("2.00")
+        assert plan.user == user
+
+    @pytest.mark.django_db
+    def test_generate_manual_plan(self, user):
+        """Creates a TradePlan from manually provided levels."""
+        stock = StockFactory(ticker="PLAN2")
+
+        plan = PlanGeneratorService.generate_manual_plan(
+            user=user,
+            stock=stock,
+            entry_price=50,
+            stop_loss=48,
+            target_price=54,
+            notes="Manual test plan",
+        )
+
+        assert plan.pk is not None
+        assert plan.stock == stock
+        assert plan.setup is None
+        assert plan.notes == "Manual test plan"
+        assert plan.shares > 0
+
+
+# ---------------------------------------------------------------------------
+# RiskManagerService
+# ---------------------------------------------------------------------------
+
+
+class TestRiskManagerService:
+
+    @pytest.mark.django_db
+    def test_no_positions_no_warnings(self, user):
+        """No active positions should produce no warnings."""
+        result = RiskManagerService.check_portfolio_risk(user)
+        assert result["warnings"] == []
+        assert result["active_count"] == 0
+        assert result["total_risk"] == Decimal("0.00")
+
+    @pytest.mark.django_db
+    def test_total_risk_exceeds_6_percent_warning(self, user):
+        """When total risk > 6%, a warning is generated."""
+        stock = StockFactory(ticker="RISK1")
+        # Create trades with total risk > $600 (6% of $10,000).
+        for i in range(4):
+            TradePlanFactory(
+                user=user,
+                stock=StockFactory(ticker=f"R{i}"),
+                entry_price=Decimal("100.0000"),
+                stop_loss=Decimal("90.0000"),
+                shares=20,
+                risk_amount=Decimal("200.00"),
+                status=TradeStatus.ACTIVE,
+            )
+
+        result = RiskManagerService.check_portfolio_risk(user)
+        risk_warnings = [w for w in result["warnings"] if "risk" in w.lower()]
+        assert len(risk_warnings) >= 1
+
+    @pytest.mark.django_db
+    def test_sector_concentration_warning(self, user):
+        """More than 3 positions in the same sector triggers a warning."""
+        for i in range(4):
+            TradePlanFactory(
+                user=user,
+                stock=StockFactory(ticker=f"SC{i}", sector="Technology"),
+                entry_price=Decimal("50.0000"),
+                stop_loss=Decimal("48.0000"),
+                shares=10,
+                risk_amount=Decimal("20.00"),
+                status=TradeStatus.ACTIVE,
+            )
+
+        result = RiskManagerService.check_portfolio_risk(user)
+        sector_warnings = [
+            w for w in result["warnings"] if "concentration" in w.lower()
+        ]
+        assert len(sector_warnings) >= 1
+
+    @pytest.mark.django_db
+    def test_position_size_exceeds_15_percent_warning(self, user):
+        """A single position > 15% of account capital triggers a warning."""
+        # Account = $10,000. Position = 50 shares * $50 = $2,500 (25%).
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="BIG1"),
+            entry_price=Decimal("50.0000"),
+            stop_loss=Decimal("48.0000"),
+            shares=50,
+            risk_amount=Decimal("100.00"),
+            status=TradeStatus.ACTIVE,
+        )
+
+        result = RiskManagerService.check_portfolio_risk(user)
+        size_warnings = [
+            w for w in result["warnings"] if "position size" in w.lower()
+        ]
+        assert len(size_warnings) >= 1
+
+
+# ---------------------------------------------------------------------------
+# TradePlanViewSet
+# ---------------------------------------------------------------------------
+
+
+class TestTradePlanViewSet:
+
+    TRADES_URL = "/api/v1/trade-plans/"
+
+    @pytest.mark.django_db
+    def test_create_trade_plan(self, auth_client, user):
+        """POST creates a new TradePlan with auto-calculated sizing."""
+        stock = StockFactory(ticker="TC1")
+
+        response = auth_client.post(
+            self.TRADES_URL,
+            {
+                "stock_ticker": "TC1",
+                "entry_price": "50.0000",
+                "stop_loss": "48.0000",
+                "target_price": "54.0000",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_201_CREATED
+        assert TradePlan.objects.filter(user=user).count() == 1
+
+    @pytest.mark.django_db
+    def test_list_trade_plans(self, auth_client, user):
+        """GET returns the user's trade plans."""
+        stock = StockFactory(ticker="TL1")
+        TradePlanFactory(user=user, stock=stock, setup=None)
+
+        response = auth_client.get(self.TRADES_URL)
+        assert response.status_code == http_status.HTTP_200_OK
+        assert response.data["count"] == 1
+
+    @pytest.mark.django_db
+    def test_retrieve_trade_plan(self, auth_client, user):
+        """GET detail returns full trade plan."""
+        stock = StockFactory(ticker="TR1")
+        plan = TradePlanFactory(user=user, stock=stock, setup=None)
+
+        response = auth_client.get(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_200_OK
+        assert response.data["id"] == plan.pk
+
+    @pytest.mark.django_db
+    def test_user_isolation(self, auth_client, user):
+        """Users cannot see other users' trade plans."""
+        other_user = UserFactory(email="other@penelope.test")
+        stock = StockFactory(ticker="ISO1")
+        TradePlanFactory(user=other_user, stock=stock, setup=None)
+
+        response = auth_client.get(self.TRADES_URL)
+        assert response.status_code == http_status.HTTP_200_OK
+        assert response.data["count"] == 0
+
+    @pytest.mark.django_db
+    def test_activate_trade_plan(self, auth_client, user):
+        """POST /activate/ sets status to ACTIVE and records entry price."""
+        stock = StockFactory(ticker="ACT1")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.PLANNED,
+            setup=None,
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}{plan.pk}/activate/",
+            {"actual_entry_price": "50.5000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        plan.refresh_from_db()
+        assert plan.status == TradeStatus.ACTIVE
+        assert plan.actual_entry_price == Decimal("50.5000")
+
+    @pytest.mark.django_db
+    def test_close_trade_plan_with_profit(self, auth_client, user):
+        """POST /close/ calculates P&L and sets CLOSED_WIN."""
+        stock = StockFactory(ticker="CL1")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            actual_entry_price=Decimal("50.0000"),
+            entry_price=Decimal("50.0000"),
+            shares=100,
+            setup=None,
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}{plan.pk}/close/",
+            {"actual_exit_price": "55.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        plan.refresh_from_db()
+        assert plan.status == TradeStatus.CLOSED_WIN
+        # P&L = (55 - 50) * 100 = $500
+        assert plan.actual_pnl == Decimal("500.00")
+
+    @pytest.mark.django_db
+    def test_close_trade_plan_with_loss(self, auth_client, user):
+        """POST /close/ with exit below entry sets CLOSED_LOSS."""
+        stock = StockFactory(ticker="CL2")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            actual_entry_price=Decimal("50.0000"),
+            entry_price=Decimal("50.0000"),
+            shares=100,
+            setup=None,
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}{plan.pk}/close/",
+            {"actual_exit_price": "47.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        plan.refresh_from_db()
+        assert plan.status == TradeStatus.CLOSED_LOSS
+        # P&L = (47 - 50) * 100 = -$300
+        assert plan.actual_pnl == Decimal("-300.00")
+
+    @pytest.mark.django_db
+    def test_cannot_activate_already_active(self, auth_client, user):
+        """Activating an already ACTIVE plan returns 400."""
+        stock = StockFactory(ticker="ACT2")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            setup=None,
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}{plan.pk}/activate/",
+            {"actual_entry_price": "50.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_cannot_close_planned_trade(self, auth_client, user):
+        """Closing a PLANNED trade returns 400."""
+        stock = StockFactory(ticker="CL3")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.PLANNED,
+            setup=None,
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}{plan.pk}/close/",
+            {"actual_exit_price": "55.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_delete_planned_trade(self, auth_client, user):
+        """DELETE removes a PLANNED trade."""
+        stock = StockFactory(ticker="DEL1")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.PLANNED,
+            setup=None,
+        )
+
+        response = auth_client.delete(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_204_NO_CONTENT
+        assert not TradePlan.objects.filter(pk=plan.pk).exists()
+
+    @pytest.mark.django_db
+    def test_cannot_delete_active_trade(self, auth_client, user):
+        """DELETE of an ACTIVE trade returns 400."""
+        stock = StockFactory(ticker="DEL2")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            setup=None,
+        )
+
+        response = auth_client.delete(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_from_setup_creates_plan(self, auth_client, user):
+        """POST /from-setup/{id}/ creates a plan from a setup."""
+        stock = StockFactory(ticker="FS1")
+        setup = SetupFactory(
+            stock=stock,
+            suggested_entry=Decimal("100.0000"),
+            suggested_stop=Decimal("95.0000"),
+            suggested_target=Decimal("110.0000"),
+        )
+
+        response = auth_client.post(
+            f"{self.TRADES_URL}from-setup/{setup.pk}/",
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_201_CREATED
+        assert response.data["stock"]["ticker"] == "FS1"
+        assert TradePlan.objects.filter(user=user, setup=setup).exists()
+
+    @pytest.mark.django_db
+    def test_risk_summary_endpoint(self, auth_client, user):
+        """GET /risk-summary/ returns risk metrics."""
+        response = auth_client.get(f"{self.TRADES_URL}risk-summary/")
+        assert response.status_code == http_status.HTTP_200_OK
+        assert "total_risk" in response.data
+        assert "warnings" in response.data
+        assert "sector_breakdown" in response.data
+
+
+# ---------------------------------------------------------------------------
+# PositionSizingService -- Edge Cases
+# ---------------------------------------------------------------------------
+
+
+class TestPositionSizingEdgeCases:
+
+    def test_huge_account_size(self):
+        """Large account should work without overflow."""
+        result = PositionSizingService.calculate_position_size(
+            account_size=10_000_000, risk_percent=0.5, entry_price=500, stop_loss=490,
+        )
+        assert result["shares"] > 0
+        assert result["risk_amount"] > 0
+
+    def test_tiny_risk_per_share(self):
+        """Very small risk per share should still compute shares."""
+        result = PositionSizingService.calculate_position_size(
+            account_size=10000, risk_percent=1, entry_price=100, stop_loss=99.99,
+        )
+        assert result["shares"] > 0
+
+    def test_target_below_entry_raises(self):
+        """Target price at or below entry should raise ValueError."""
+        with pytest.raises(ValueError, match="above entry"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000, risk_percent=1, entry_price=50, stop_loss=48,
+                target_price=49,
+            )
+
+    def test_zero_account_size_raises(self):
+        """Zero account size should raise ValueError."""
+        with pytest.raises(ValueError, match="positive"):
+            PositionSizingService.calculate_position_size(
+                account_size=0, risk_percent=1, entry_price=50, stop_loss=48,
+            )
+
+    def test_negative_entry_price_raises(self):
+        """Negative entry price should raise ValueError."""
+        with pytest.raises(ValueError, match="positive"):
+            PositionSizingService.calculate_position_size(
+                account_size=10000, risk_percent=1, entry_price=-50, stop_loss=-52,
+            )
+
+
+# ---------------------------------------------------------------------------
+# RiskManagerService -- Edge Cases
+# ---------------------------------------------------------------------------
+
+
+class TestRiskManagerEdgeCases:
+
+    @pytest.mark.django_db
+    def test_empty_portfolio_returns_zero_risk(self, user):
+        """Empty portfolio should have zero total risk."""
+        result = RiskManagerService.check_portfolio_risk(user)
+        assert result["total_risk"] == Decimal("0.00")
+        assert result["total_risk_percent"] == Decimal("0")
+        assert result["active_count"] == 0
+        assert result["sector_breakdown"] == {}
+
+    @pytest.mark.django_db
+    def test_prospective_plan_included(self, user):
+        """A prospective (unsaved) plan should be included in calculations."""
+        stock = StockFactory(ticker="PROSP1")
+        plan = TradePlan(
+            user=user, stock=stock, entry_price=Decimal("50.0000"),
+            stop_loss=Decimal("48.0000"), target_price=Decimal("54.0000"),
+            shares=50, risk_amount=Decimal("100.00"),
+            risk_reward_ratio=Decimal("2.00"), status=TradeStatus.PLANNED,
+        )
+        result = RiskManagerService.check_portfolio_risk(user, new_plan=plan)
+        assert result["active_count"] == 1
+        assert result["total_risk"] == Decimal("100.00")
+
+    @pytest.mark.django_db
+    def test_risk_summary_includes_pnl(self, user):
+        """Risk summary should include total_pnl and total_active_positions."""
+        result = RiskManagerService.get_risk_summary(user)
+        assert "total_pnl" in result
+        assert "total_active_positions" in result
