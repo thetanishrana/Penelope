@@ -20,7 +20,7 @@ from apps.market_data.factories import (
     StockFactory,
     UserFactory,
 )
-from apps.setups.models import Setup, SetupType
+from apps.setups.models import SetupType
 from apps.setups.services.pattern_detectors.base import PatternResult
 from apps.setups.services.pattern_detectors.breakout import BreakoutDetector
 from apps.setups.services.pattern_detectors.bullish_engulfing import (

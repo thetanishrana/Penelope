@@ -13,7 +13,6 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.market_data.factories import (
-    DailyBarFactory,
     SetupFactory,
     StockFactory,
     TradePlanFactory,
@@ -211,7 +210,7 @@ class TestRiskManagerService:
     @pytest.mark.django_db
     def test_total_risk_exceeds_6_percent_warning(self, user):
         """When total risk > 6%, a warning is generated."""
-        stock = StockFactory(ticker="RISK1")
+        StockFactory(ticker="RISK1")
         # Create trades with total risk > $600 (6% of $10,000).
         for i in range(4):
             TradePlanFactory(
@@ -281,7 +280,7 @@ class TestTradePlanViewSet:
     @pytest.mark.django_db
     def test_create_trade_plan(self, auth_client, user):
         """POST creates a new TradePlan with auto-calculated sizing."""
-        stock = StockFactory(ticker="TC1")
+        StockFactory(ticker="TC1")
 
         response = auth_client.post(
             self.TRADES_URL,

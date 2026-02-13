@@ -74,7 +74,11 @@ class IndicatorService:
         )
 
         # Materialise the last LOOKBACK_WINDOW bars.
-        bars = list(bars_qs[:LOOKBACK_WINDOW]) if bars_qs.count() <= LOOKBACK_WINDOW else list(bars_qs[bars_qs.count() - LOOKBACK_WINDOW:])
+        total = bars_qs.count()
+        if total <= LOOKBACK_WINDOW:
+            bars = list(bars_qs[:LOOKBACK_WINDOW])
+        else:
+            bars = list(bars_qs[total - LOOKBACK_WINDOW:])
 
         if len(bars) < MIN_BARS_REQUIRED:
             logger.debug(

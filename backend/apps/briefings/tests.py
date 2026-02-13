@@ -11,12 +11,11 @@ from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
-from django.utils import timezone
 from rest_framework import status as http_status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.briefings.models import Catalyst, CatalystType
+from apps.briefings.models import CatalystType
 from apps.briefings.services.alerts import AlertsEngine
 from apps.briefings.services.briefing_generator import BriefingGeneratorService
 from apps.briefings.services.portfolio_status import PortfolioStatusService
@@ -85,7 +84,7 @@ class TestPortfolioStatusService:
         stock = StockFactory(ticker="PF1")
         today = date.today()
 
-        plan = TradePlanFactory(
+        TradePlanFactory(
             user=user,
             stock=stock,
             status=TradeStatus.ACTIVE,

@@ -4,7 +4,6 @@ URL configuration for the watchlists app.
 Registers the WatchlistViewSet router.
 """
 
-from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.watchlists.views import PriceAlertViewSet, WatchlistViewSet

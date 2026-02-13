@@ -35,7 +35,7 @@ class PullbackMADetector(BasePatternDetector):
 
         try:
             last = df.iloc[-1]
-            prev = df.iloc[-2]
+            _ = df.iloc[-2]
         except IndexError:
             return PatternResult(detected=False, explanation="Insufficient data.")
 

@@ -12,8 +12,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Sum
-
 from apps.trades.models import TradePlan, TradeStatus
 
 logger = logging.getLogger(__name__)
