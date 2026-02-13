@@ -66,7 +66,7 @@ export default function ConfidenceGauge({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className="text-surface-700"
+          className="text-[var(--border-secondary)]"
         />
 
         {/* Filled arc */}

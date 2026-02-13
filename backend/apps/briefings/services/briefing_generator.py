@@ -11,19 +11,29 @@ requests during the morning session are fast.
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import yfinance as yf
 from django.core.cache import cache
+from django.db.models import Sum
 from django.utils import timezone
 
-from apps.briefings.services.alerts import AlertsEngine, WATCHLIST_SETUP
-from apps.briefings.services.catalyst_tracker import CatalystTrackerService
+from apps.briefings.models import Catalyst
+from apps.briefings.services.alerts import (
+    AlertsEngine,
+    STOP_BREACHED,
+    TARGET_HIT,
+    STOP_WARNING,
+    EARNINGS_ALERT,
+    WATCHLIST_SETUP,
+)
 from apps.briefings.services.portfolio_status import PortfolioStatusService
 from apps.briefings.services.weekly_performance import WeeklyPerformanceService
+from apps.market_data.models import Stock
 from apps.setups.models import Setup
+from apps.setups.serializers import SetupDetailSerializer
 from apps.trades.models import TradePlan, TradeStatus
 from apps.watchlists.models import WatchlistItem
 
@@ -52,35 +62,33 @@ class BriefingGeneratorService:
         """
         Produce the complete morning briefing for *user*.
 
-        Returns a dict with keys:
-            ``generated_at``, ``market_overview``, ``portfolio_status``,
-            ``action_items``, ``top_setups``, ``watchlist_alerts``,
-            ``upcoming_catalysts``
+        Returns a dict whose shape matches the frontend ``Briefing``
+        TypeScript interface.
         """
         today = timezone.localdate()
 
-        # 1. Market overview
+        # 1. Market overview (add flat vix for frontend)
         market_overview = _build_market_overview()
 
-        # 2. Portfolio status
-        portfolio_status = PortfolioStatusService.get_portfolio_status(user)
+        # 2. Portfolio status -- aggregate positions into summary dict
+        positions = PortfolioStatusService.get_portfolio_status(user)
+        portfolio_status = _build_portfolio_summary(user, positions)
 
-        # 3. Action-item alerts (all types)
-        action_items = AlertsEngine.generate_alerts(user)
+        # 3. Action-item alerts -- transform field names and priority format
+        raw_alerts = AlertsEngine.generate_alerts(user)
+        action_items = _transform_alerts(raw_alerts)
 
-        # 4. Top setups from today's scan
+        # 4. Top setups from today's scan (nested stock via serializer)
         top_setups = _get_top_setups(today)
 
-        # 5. Watchlist alerts (subset of action_items)
-        watchlist_alerts = [
-            a for a in action_items if a["alert_type"] == WATCHLIST_SETUP
-        ]
+        # 5. Watchlist alerts -- build with nested stock objects
+        watchlist_alerts = _build_watchlist_alerts(raw_alerts)
 
-        # 6. Upcoming catalysts -- scoped to user's active trades and watchlists
+        # 6. Upcoming catalysts -- nested stock objects
         relevant_stock_ids = _get_user_relevant_stock_ids(user)
-        upcoming_catalysts = CatalystTrackerService.get_upcoming_catalysts(
+        catalysts = _get_upcoming_catalysts(
+            relevant_stock_ids if relevant_stock_ids else None,
             days=5,
-            stock_ids=relevant_stock_ids if relevant_stock_ids else None,
         )
 
         # 7. Weekly performance summary
@@ -93,7 +101,7 @@ class BriefingGeneratorService:
             "action_items": action_items,
             "top_setups": top_setups,
             "watchlist_alerts": watchlist_alerts,
-            "catalysts": upcoming_catalysts,
+            "catalysts": catalysts,
             "weekly_performance": weekly_performance,
         }
 
@@ -101,10 +109,10 @@ class BriefingGeneratorService:
             "Generated briefing for %s: %d positions, %d alerts, "
             "%d setups, %d catalysts.",
             user.email,
-            len(portfolio_status),
+            len(positions),
             len(action_items),
             len(top_setups),
-            len(upcoming_catalysts),
+            len(catalysts),
         )
 
         return briefing
@@ -163,6 +171,7 @@ def _build_market_overview() -> dict[str, Any]:
     return {
         "indices": indices,
         "sentiment": sentiment,
+        "vix": (indices.get("vix") or {}).get("current_price") or 0,
     }
 
 
@@ -223,32 +232,15 @@ def _empty_index_data() -> dict[str, Any]:
 def _get_top_setups(today: date, limit: int = 5) -> list[dict[str, Any]]:
     """
     Return the top *limit* setups from today's scan, ordered by
-    descending composite score.
+    descending composite score.  Uses ``SetupDetailSerializer`` to
+    produce the nested ``stock`` object the frontend expects.
     """
-    setups = (
+    setups_qs = (
         Setup.objects.filter(scan_date=today)
         .select_related("stock")
         .order_by("-composite_score")[:limit]
     )
-
-    results: list[dict[str, Any]] = []
-    for setup in setups:
-        results.append({
-            "id": setup.pk,
-            "ticker": setup.stock.ticker,
-            "name": setup.stock.name,
-            "setup_type": setup.setup_type,
-            "setup_type_display": setup.get_setup_type_display(),
-            "composite_score": float(setup.composite_score),
-            "confidence_score": float(setup.confidence_score),
-            "risk_reward_ratio": float(setup.risk_reward_ratio),
-            "suggested_entry": float(setup.suggested_entry),
-            "suggested_stop": float(setup.suggested_stop),
-            "suggested_target": float(setup.suggested_target),
-            "explanation": setup.explanation,
-        })
-
-    return results
+    return SetupDetailSerializer(setups_qs, many=True).data
 
 
 # ------------------------------------------------------------------
@@ -273,3 +265,169 @@ def _get_user_relevant_stock_ids(user) -> list[int]:
 
     combined = active_trade_stock_ids | watchlist_stock_ids
     return list(combined)
+
+
+# ------------------------------------------------------------------
+# Portfolio status adapter
+# ------------------------------------------------------------------
+
+
+def _build_portfolio_summary(user, positions: list[dict[str, Any]]) -> dict[str, Any]:
+    """
+    Aggregate a list of position dicts from ``PortfolioStatusService``
+    into the summary shape the frontend ``PortfolioStatus`` type expects.
+    """
+    total_value = sum(
+        p["current_price"] * p["shares"] for p in positions
+    )
+    daily_pnl = sum(p["current_pnl"] for p in positions)
+    total_invested = sum(
+        p["entry_price"] * p["shares"] for p in positions
+    )
+    daily_pnl_percent = (
+        (daily_pnl / total_invested * 100) if total_invested else 0.0
+    )
+
+    # Available risk = account risk budget minus risk already committed.
+    active_risk = (
+        TradePlan.objects.filter(user=user, status=TradeStatus.ACTIVE)
+        .aggregate(total=Sum("risk_amount"))["total"]
+    ) or Decimal("0")
+    risk_budget = user.account_size * user.default_risk_percent / Decimal("100")
+    available_risk = float(risk_budget - active_risk)
+
+    return {
+        "total_value": round(total_value, 2),
+        "daily_pnl": round(daily_pnl, 2),
+        "daily_pnl_percent": round(daily_pnl_percent, 2),
+        "open_positions": len(positions),
+        "available_risk": round(available_risk, 2),
+    }
+
+
+# ------------------------------------------------------------------
+# Action items adapter
+# ------------------------------------------------------------------
+
+# Map backend numeric priority to frontend string priority.
+_PRIORITY_MAP: dict[int, str] = {
+    1: "high",
+    2: "high",
+    3: "medium",
+    4: "medium",
+    5: "low",
+}
+
+# Map backend alert_type constants to frontend type strings.
+_ALERT_TYPE_MAP: dict[str, str] = {
+    STOP_BREACHED: "stop_breach",
+    TARGET_HIT: "target_hit",
+    STOP_WARNING: "warning",
+    EARNINGS_ALERT: "catalyst",
+    WATCHLIST_SETUP: "watchlist",
+}
+
+
+def _transform_alerts(raw_alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Transform backend alert dicts into the ``ActionItem`` shape the
+    frontend expects: ``{type, priority, message, ticker}``.
+    """
+    return [
+        {
+            "type": _ALERT_TYPE_MAP.get(a["alert_type"], a["alert_type"]),
+            "priority": _PRIORITY_MAP.get(a["priority"], "low"),
+            "message": a["message"],
+            "ticker": a.get("ticker"),
+        }
+        for a in raw_alerts
+    ]
+
+
+# ------------------------------------------------------------------
+# Watchlist alerts adapter
+# ------------------------------------------------------------------
+
+
+def _build_watchlist_alerts(raw_alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Extract watchlist alerts from the raw alert list and build the
+    ``WatchlistAlert`` shape with a nested ``stock`` object.
+    """
+    watchlist_raw = [a for a in raw_alerts if a["alert_type"] == WATCHLIST_SETUP]
+    if not watchlist_raw:
+        return []
+
+    tickers = [a["ticker"] for a in watchlist_raw if a.get("ticker")]
+    stocks_by_ticker = {
+        s.ticker: s for s in Stock.objects.filter(ticker__in=tickers)
+    }
+
+    results: list[dict[str, Any]] = []
+    for alert in watchlist_raw:
+        ticker = alert.get("ticker")
+        if ticker and ticker in stocks_by_ticker:
+            results.append({
+                "stock": _stock_to_dict(stocks_by_ticker[ticker]),
+                "alert_type": alert["alert_type"],
+                "message": alert["message"],
+            })
+    return results
+
+
+# ------------------------------------------------------------------
+# Catalysts adapter
+# ------------------------------------------------------------------
+
+
+def _get_upcoming_catalysts(
+    stock_ids: list[int] | None,
+    days: int = 5,
+) -> list[dict[str, Any]]:
+    """
+    Return upcoming catalysts with a nested ``stock`` object matching
+    the frontend ``Catalyst`` type.
+    """
+    today = timezone.localdate()
+    lookahead_end = today + timedelta(days=int(days * 1.5) + 1)
+
+    queryset = Catalyst.objects.filter(
+        event_date__gte=today,
+        event_date__lte=lookahead_end,
+    ).select_related("stock")
+
+    if stock_ids:
+        queryset = queryset.filter(stock_id__in=stock_ids)
+
+    return [
+        {
+            "id": c.pk,
+            "stock": _stock_to_dict(c.stock) if c.stock else None,
+            "catalyst_type": c.catalyst_type,
+            "event_date": c.event_date.isoformat(),
+            "description": c.description,
+        }
+        for c in queryset.order_by("event_date")
+    ]
+
+
+# ------------------------------------------------------------------
+# Shared helpers
+# ------------------------------------------------------------------
+
+
+def _stock_to_dict(stock: Stock) -> dict[str, Any]:
+    """
+    Serialise a ``Stock`` instance into the dict shape matching the
+    frontend ``Stock`` TypeScript interface.
+    """
+    return {
+        "id": stock.pk,
+        "ticker": stock.ticker,
+        "name": stock.name,
+        "exchange": stock.exchange,
+        "sector": stock.sector or "",
+        "industry": stock.industry or "",
+        "market_cap": float(stock.market_cap) if stock.market_cap else 0,
+        "is_active": stock.is_active,
+    }
