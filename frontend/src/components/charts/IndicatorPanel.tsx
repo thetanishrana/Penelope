@@ -29,22 +29,24 @@ interface RsiPanelProps {
   type: "rsi";
   data: RsiData[];
   height?: number;
+  showTimeAxis?: boolean;
 }
 
 interface MacdPanelProps {
   type: "macd";
   data: MacdData[];
   height?: number;
+  showTimeAxis?: boolean;
 }
 
 export type IndicatorPanelProps = RsiPanelProps | MacdPanelProps;
 
-import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER } from "./chartTheme";
+import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER, CHART_FONT, swingTickMarkFormatter } from "./chartTheme";
 
 /* ─── Component ─── */
 
 export default function IndicatorPanel(props: IndicatorPanelProps) {
-  const { type, height = 120 } = props;
+  const { type, height = 120, showTimeAxis = false } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRefs = useRef<ISeriesApi<"Line" | "Histogram">[]>([]);
@@ -60,6 +62,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       layout: {
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
+        fontFamily: CHART_FONT,
       },
       grid: {
         vertLines: { color: CHART_GRID },
@@ -74,7 +77,8 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         borderColor: CHART_BORDER,
         timeVisible: false,
         secondsVisible: false,
-        visible: false,
+        visible: showTimeAxis,
+        tickMarkFormatter: swingTickMarkFormatter,
       },
     });
 
@@ -95,7 +99,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       chartRef.current = null;
       seriesRefs.current = [];
     };
-  }, [height]);
+  }, [height, showTimeAxis]);
 
   const data = props.type === "rsi" ? (props as RsiPanelProps).data : (props as MacdPanelProps).data;
 
@@ -124,6 +128,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         priceLineVisible: false,
         lastValueVisible: true,
         crosshairMarkerVisible: true,
+        priceFormat: { type: "price", precision: 0, minMove: 1 },
       });
 
       rsiSeries.setData(
@@ -136,7 +141,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         color: "rgba(244, 63, 94, 0.3)",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
-        axisLabelVisible: false,
+        axisLabelVisible: true,
         title: "",
       });
       rsiSeries.createPriceLine({
@@ -144,7 +149,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         color: "rgba(161, 161, 170, 0.15)",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
-        axisLabelVisible: false,
+        axisLabelVisible: true,
         title: "",
       });
       rsiSeries.createPriceLine({
@@ -152,7 +157,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         color: "rgba(16, 185, 129, 0.3)",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
-        axisLabelVisible: false,
+        axisLabelVisible: true,
         title: "",
       });
 
@@ -216,7 +221,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         color: "rgba(161, 161, 170, 0.2)",
         lineWidth: 1,
         lineStyle: LineStyle.Dotted,
-        axisLabelVisible: false,
+        axisLabelVisible: true,
         title: "",
       });
 

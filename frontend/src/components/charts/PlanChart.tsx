@@ -31,7 +31,7 @@ export interface PlanChartProps {
   onTargetChange: (price: number) => void;
 }
 
-import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER, EMA_COLORS } from "./chartTheme";
+import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER, CHART_FONT, EMA_COLORS, swingTickMarkFormatter } from "./chartTheme";
 
 /* ─── Helpers ─── */
 
@@ -146,6 +146,7 @@ export default function PlanChart({
       layout: {
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
+        fontFamily: CHART_FONT,
       },
       grid: {
         vertLines: { color: CHART_GRID },
@@ -161,6 +162,7 @@ export default function PlanChart({
       timeScale: {
         borderColor: CHART_BORDER,
         timeVisible: false,
+        tickMarkFormatter: swingTickMarkFormatter,
       },
     });
 
