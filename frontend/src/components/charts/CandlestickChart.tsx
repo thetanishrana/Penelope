@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useState } from "react";
 import {
   createChart,
   ColorType,
@@ -10,6 +10,7 @@ import {
   type HistogramData,
   type LineData,
   type Time,
+  type MouseEventParams,
 } from "lightweight-charts";
 
 /* ─── Types ─── */
@@ -50,7 +51,7 @@ export interface CandlestickChartProps {
   onCrosshairMove?: (param: unknown) => void;
 }
 
-import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER, EMA_COLORS } from "./chartTheme";
+import { CHART_BG, CHART_TEXT, CHART_GRID, CHART_BORDER, CHART_FONT, EMA_COLORS, swingTickMarkFormatter, formatVolumeLabel } from "./chartTheme";
 
 /* ─── Component ─── */
 
@@ -67,6 +68,7 @@ export default function CandlestickChart({
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const volumeSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
   const emaSeriesRefs = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
+  const [volumeLabel, setVolumeLabel] = useState<string | null>(null);
 
   /* ─── Build chart on mount ─── */
   const buildChart = useCallback(() => {
@@ -88,6 +90,7 @@ export default function CandlestickChart({
       layout: {
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
+        fontFamily: CHART_FONT,
       },
       grid: {
         vertLines: { color: CHART_GRID },
@@ -104,6 +107,7 @@ export default function CandlestickChart({
         borderColor: CHART_BORDER,
         timeVisible: false,
         secondsVisible: false,
+        tickMarkFormatter: swingTickMarkFormatter,
       },
     });
 
@@ -136,6 +140,22 @@ export default function CandlestickChart({
       chart.subscribeCrosshairMove(onCrosshairMove);
     }
 
+    /* ─── Volume hover label ─── */
+    chart.subscribeCrosshairMove((param: MouseEventParams) => {
+      if (!param.time || !volumeSeriesRef.current) {
+        setVolumeLabel(null);
+        return;
+      }
+      const volData = param.seriesData.get(volumeSeriesRef.current) as
+        | { value?: number }
+        | undefined;
+      if (volData?.value != null) {
+        setVolumeLabel(formatVolumeLabel(volData.value));
+      } else {
+        setVolumeLabel(null);
+      }
+    });
+
     /* ─── Responsive resize ─── */
     const handleResize = () => {
       if (containerRef.current && chartRef.current) {
@@ -166,10 +186,13 @@ export default function CandlestickChart({
           observer.disconnect();
         }
       }
-      if (chartRef.current) {
-        chartRef.current.remove();
-        chartRef.current = null;
-      }
+      // Null out ref before remove() so other cleanup effects skip their work
+      const chart = chartRef.current;
+      chartRef.current = null;
+      candleSeriesRef.current = null;
+      volumeSeriesRef.current = null;
+      emaSeriesRefs.current.clear();
+      chart?.remove();
     };
   }, [buildChart]);
 
@@ -200,11 +223,16 @@ export default function CandlestickChart({
 
   /* ─── Update EMA overlays ─── */
   useEffect(() => {
-    if (!chartRef.current || !candleSeriesRef.current) return;
+    const chart = chartRef.current;
+    if (!chart || !candleSeriesRef.current) return;
 
     // Remove old EMA series
     emaSeriesRefs.current.forEach((series) => {
-      chartRef.current?.removeSeries(series);
+      try {
+        chart.removeSeries(series);
+      } catch {
+        // Series may belong to a destroyed chart instance
+      }
     });
     emaSeriesRefs.current.clear();
 
@@ -220,7 +248,7 @@ export default function CandlestickChart({
     for (const { key, enabled } of emaKeys) {
       if (!enabled || !emaData[key] || emaData[key]!.length === 0) continue;
 
-      const lineSeries = chartRef.current.addLineSeries({
+      const lineSeries = chart.addLineSeries({
         color: EMA_COLORS[key],
         lineWidth: 1,
         priceLineVisible: false,
@@ -282,7 +310,9 @@ export default function CandlestickChart({
     }
 
     return () => {
-      // Clean up price lines on re-render
+      // Skip cleanup if the chart is being destroyed — removing price lines
+      // from a disposed chart triggers a repaint on a dead canvas.
+      if (!chartRef.current) return;
       priceLineRefs.forEach((pl) => {
         try {
           series.removePriceLine(pl);
@@ -294,10 +324,17 @@ export default function CandlestickChart({
   }, [annotations]);
 
   return (
-    <div
-      ref={containerRef}
-      className="w-full rounded-lg overflow-hidden"
-      style={{ height }}
-    />
+    <div className="relative w-full" style={{ height }}>
+      <div
+        ref={containerRef}
+        className="w-full rounded-lg overflow-hidden"
+        style={{ height }}
+      />
+      {volumeLabel && (
+        <div className="pointer-events-none absolute bottom-7 left-2 rounded bg-[var(--bg-card)]/80 px-1.5 py-0.5 font-data text-[11px] text-[var(--text-secondary)]">
+          Vol {volumeLabel}
+        </div>
+      )}
+    </div>
   );
 }

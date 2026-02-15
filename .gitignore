@@ -70,3 +70,5 @@ celerybeat.pid
 # Misc
 *.bak
 *.tmp
+
+CLAUDE.md
