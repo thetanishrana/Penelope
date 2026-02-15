@@ -19,7 +19,7 @@ function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
 
   if (!chartData || chartData.length === 0) {
     return (
-      <div className="flex h-[80px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
+      <div className="flex h-[130px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
         <span className="text-xs text-[var(--text-tertiary)]">No chart data</span>
       </div>
     );
@@ -39,7 +39,7 @@ function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
       entry={setup.suggested_entry}
       stop={setup.suggested_stop}
       target={setup.suggested_target}
-      height={80}
+      height={130}
     />
   );
 }
@@ -94,9 +94,9 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
           <InfoTip term="confidence_score" side="right" />
         </div>
         <div className="text-right">
-          <p className="flex items-center justify-end gap-1 text-xs text-[var(--text-secondary)]">
+          <span className="flex items-center justify-end gap-1 text-xs text-[var(--text-secondary)]">
             R:R Ratio <InfoTip term="rr_ratio" />
-          </p>
+          </span>
           <p
             className={cn(
               "text-xl font-bold font-data",

@@ -84,7 +84,7 @@ export default function SetupDetail({ setup, onClose }: SetupDetailProps) {
   }
 
   // Extract feature details
-  const featureEntries = Object.entries(setup.features);
+  const featureEntries = Object.entries(setup.features ?? {});
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-end">
@@ -158,7 +158,7 @@ export default function SetupDetail({ setup, onClose }: SetupDetailProps) {
                   emaData={emaData}
                 />
                 {rsiData.length > 0 && (
-                  <IndicatorPanel type="rsi" data={rsiData} height={100} />
+                  <IndicatorPanel type="rsi" data={rsiData} height={100} showTimeAxis />
                 )}
               </>
             ) : (
