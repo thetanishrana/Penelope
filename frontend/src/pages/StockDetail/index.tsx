@@ -188,10 +188,10 @@ export default function StockDetail() {
               emaData={emaData}
             />
             {indicators.rsi && rsiData.length > 0 && (
-              <IndicatorPanel type="rsi" data={rsiData} height={120} />
+              <IndicatorPanel type="rsi" data={rsiData} height={120} showTimeAxis={!indicators.macd || macdData.length === 0} />
             )}
             {indicators.macd && macdData.length > 0 && (
-              <IndicatorPanel type="macd" data={macdData} height={120} />
+              <IndicatorPanel type="macd" data={macdData} height={120} showTimeAxis />
             )}
           </>
         ) : (

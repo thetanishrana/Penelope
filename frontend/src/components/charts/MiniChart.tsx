@@ -9,6 +9,7 @@ import {
   type CandlestickData,
   type Time,
 } from "lightweight-charts";
+import { CHART_FONT, CHART_BORDER, swingTickMarkFormatter } from "./chartTheme";
 
 /* ─── Types ─── */
 
@@ -35,7 +36,7 @@ export default function MiniChart({
   entry,
   stop,
   target,
-  height = 80,
+  height = 130,
 }: MiniChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -57,7 +58,9 @@ export default function MiniChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
-        textColor: "transparent",
+        textColor: "#71717a",
+        fontFamily: CHART_FONT,
+        fontSize: 9,
       },
       grid: {
         vertLines: { visible: false },
@@ -69,12 +72,14 @@ export default function MiniChart({
         horzLine: { visible: false },
       },
       rightPriceScale: {
-        visible: false,
-        borderVisible: false,
+        visible: true,
+        borderColor: CHART_BORDER,
+        scaleMargins: { top: 0.05, bottom: 0.05 },
       },
       timeScale: {
-        visible: false,
-        borderVisible: false,
+        visible: true,
+        borderColor: CHART_BORDER,
+        tickMarkFormatter: swingTickMarkFormatter,
       },
       handleScroll: false,
       handleScale: false,
