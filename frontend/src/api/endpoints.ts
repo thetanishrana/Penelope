@@ -155,6 +155,8 @@ export function useStock(
       const { data } = await apiClient.get<Stock>(ENDPOINTS.STOCK(ticker));
       return data;
     },
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
     enabled: !!ticker,
     ...options,
   });
@@ -182,6 +184,8 @@ export function useStockBars(ticker: string) {
       );
       return data;
     },
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
     enabled: !!ticker,
   });
 }
@@ -215,6 +219,7 @@ export function useSetups(filters?: SetupFilters) {
       );
       return data;
     },
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -225,6 +230,7 @@ export function useSetup(id: number) {
       const { data } = await apiClient.get<Setup>(ENDPOINTS.SETUP(id));
       return data;
     },
+    staleTime: 5 * 60 * 1000,
     enabled: id > 0,
   });
 }
@@ -238,6 +244,8 @@ export function useSetupChartData(id: number) {
       );
       return data.bars;
     },
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
     enabled: id > 0,
   });
 }
@@ -456,7 +464,8 @@ export function useMarketIndices() {
       );
       return data;
     },
-    refetchInterval: 60 * 1000, // refresh every minute
+    staleTime: 30_000,
+    refetchInterval: 60_000,
   });
 }
 

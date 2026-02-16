@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import {
   Play,
   Pencil,
@@ -119,7 +119,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
   }
 
   function handleEdit() {
-    navigate(`/trade-planner/${plan.id}`);
+    navigate({ to: "/trade-planner/$id", params: { id: String(plan.id) } });
   }
 
   const exitVal = parseFloat(exitPriceInput);
@@ -135,7 +135,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Link
-                to={`/stocks/${plan.stock.ticker}`}
+                to="/stocks/$ticker" params={{ ticker: plan.stock.ticker }}
                 onClick={(e) => e.stopPropagation()}
                 className="text-lg font-bold text-[var(--text-primary)] hover:text-accent transition-colors"
               >
@@ -447,7 +447,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       <tr className="border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] last:border-0">
         <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
           <Link
-            to={`/stocks/${plan.stock.ticker}`}
+            to="/stocks/$ticker" params={{ ticker: plan.stock.ticker }}
             onClick={(e) => e.stopPropagation()}
             className="hover:text-accent transition-colors"
           >

@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
     max_retries=2,
     default_retry_delay=120,
     acks_late=True,
+    ignore_result=True,
 )
 def run_setup_discovery(self, scan_date_str: Optional[str] = None) -> dict:
     """

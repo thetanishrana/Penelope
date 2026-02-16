@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import TOUR_STEPS from "@/lib/tourSteps";
 import TourSpotlight from "./TourSpotlight";
@@ -21,7 +21,7 @@ export default function WelcomeTour() {
   useEffect(() => {
     if (!tourActive || !step) return;
     if (location.pathname !== step.route) {
-      navigate(step.route);
+      navigate({ to: step.route });
     }
   }, [tourActive, tourStep, step, location.pathname, navigate]);
 

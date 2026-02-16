@@ -1,9 +1,10 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { Home, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui";
 
 export default function NotFound() {
   const navigate = useNavigate();
+  const router = useRouter();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--bg-primary)]">
@@ -19,13 +20,13 @@ export default function NotFound() {
           <Button
             variant="secondary"
             icon={<ArrowLeft className="h-4 w-4" />}
-            onClick={() => navigate(-1)}
+            onClick={() => router.history.back()}
           >
             Go Back
           </Button>
           <Button
             icon={<Home className="h-4 w-4" />}
-            onClick={() => navigate("/")}
+            onClick={() => navigate({ to: "/" })}
           >
             Home
           </Button>

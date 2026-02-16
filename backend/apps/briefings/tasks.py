@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 
 from celery import shared_task
-from django.core.cache import cache
+from django.core.cache import caches
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
     max_retries=1,
     default_retry_delay=120,
     acks_late=True,
+    ignore_result=True,
 )
 def generate_briefings(self) -> dict:
     """
@@ -68,7 +69,7 @@ def generate_briefings(self) -> dict:
 
             # Cache the briefing so that get_cached_briefing() picks it up.
             cache_key = f"briefing:{user.id}:{today.isoformat()}"
-            cache.set(cache_key, briefing, timeout=4 * 60 * 60)
+            caches["briefings"].set(cache_key, briefing)
 
             generated += 1
             logger.debug("Cached briefing for user %s.", user.email)
@@ -88,6 +89,7 @@ def generate_briefings(self) -> dict:
     max_retries=1,
     default_retry_delay=60,
     acks_late=True,
+    ignore_result=True,
 )
 def refresh_morning_data(self) -> dict:
     """
@@ -119,7 +121,7 @@ def refresh_morning_data(self) -> dict:
     for user in users:
         cache_key = f"briefing:{user.id}:{today.isoformat()}"
         try:
-            cache.delete(cache_key)
+            caches["briefings"].delete(cache_key)
             cleared += 1
         except Exception:
             logger.exception(
@@ -141,6 +143,7 @@ def refresh_morning_data(self) -> dict:
     max_retries=2,
     default_retry_delay=300,
     acks_late=True,
+    ignore_result=True,
 )
 def refresh_catalysts(self) -> dict:
     """

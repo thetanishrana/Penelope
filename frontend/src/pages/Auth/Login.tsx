@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useLocation, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { GoogleLogin, type CredentialResponse } from "@react-oauth/google";
 import { useGoogleSignIn, useEmailLogin } from "@/api/endpoints";
@@ -12,20 +12,16 @@ export default function Login() {
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
-  const location = useLocation();
   const queryClient = useQueryClient();
   const googleSignIn = useGoogleSignIn();
   const emailLogin = useEmailLogin();
   const { login, setUser } = useAuthStore();
 
-  const from =
-    (location.state as { from?: { pathname: string } })?.from?.pathname || "/";
-
   function handleSuccess(result: { user: User; tokens: { access: string; refresh: string } }) {
     login(result.tokens.access, result.tokens.refresh);
     setUser(result.user);
     queryClient.removeQueries({ queryKey: ["user", "current"] });
-    navigate(from, { replace: true });
+    navigate({ to: "/", replace: true });
   }
 
   async function handleGoogleSuccess(response: CredentialResponse) {

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@tanstack/react-router";
 import { Star, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useWatchlists, useAddWatchlistItem } from "@/api/endpoints";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate } from "@tanstack/react-router";
 import { TrendingUp, ArrowRight, Calendar } from "lucide-react";
 import { cn, formatCompactNumber } from "@/lib/utils";
 import { PageHeader, Button, InfoTip } from "@/components/ui";
@@ -22,7 +22,7 @@ const CATALYST_TYPE_COLORS: Record<string, string> = {
 };
 
 export default function StockDetail() {
-  const { ticker } = useParams<{ ticker: string }>();
+  const { ticker } = useParams({ strict: false }) as { ticker: string };
   const navigate = useNavigate();
   const { data: stock, isLoading: stockLoading, isError } = useStock(ticker!);
   const { data: barsData, isLoading: barsLoading } = useStockBars(ticker!);
@@ -61,7 +61,7 @@ export default function StockDetail() {
           <p className="text-sm text-[var(--text-secondary)]">
             The stock you're looking for doesn't exist or has been removed.
           </p>
-          <Button className="mt-4" onClick={() => navigate("/discover")}>
+          <Button className="mt-4" onClick={() => navigate({ to: "/discover" })}>
             Back to Discover
           </Button>
         </div>
@@ -94,7 +94,7 @@ export default function StockDetail() {
             <WatchlistPicker stockId={stock.id} buttonVariant="full" />
             <Button
               iconRight={<ArrowRight className="h-4 w-4" />}
-              onClick={() => navigate("/trade-planner")}
+              onClick={() => navigate({ to: "/trade-planner" })}
             >
               Plan Trade
             </Button>

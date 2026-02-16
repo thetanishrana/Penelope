@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { ArrowUpDown, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -77,8 +77,8 @@ export default function PlanList({ plans, isLoading }: PlanListProps) {
           icon={Search}
           title="No trade plans found"
           description="Create a trade plan from the Discover page or Trade Planner."
-          action={{ label: "Discover Setups", onClick: () => navigate("/discover") }}
-          secondaryAction={{ label: "Open Trade Planner", onClick: () => navigate("/trade-planner") }}
+          action={{ label: "Discover Setups", onClick: () => navigate({ to: "/discover" }) }}
+          secondaryAction={{ label: "Open Trade Planner", onClick: () => navigate({ to: "/trade-planner" }) }}
         />
       </div>
     );

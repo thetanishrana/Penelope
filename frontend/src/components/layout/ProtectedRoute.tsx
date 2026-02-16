@@ -1,25 +1,10 @@
-import { Navigate, useLocation } from "react-router-dom";
-import { useAuthStore } from "@/stores/authStore";
+// Auth guard is now handled by the _authenticated layout route's beforeLoad.
+// This wrapper is kept for backwards compatibility with any remaining imports.
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
 }
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
-  const { isAuthenticated, user } = useAuthStore();
-  const location = useLocation();
-
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (!user.onboarding_completed && location.pathname !== "/onboarding") {
-    return <Navigate to="/onboarding" replace />;
-  }
-
-  if (user.onboarding_completed && location.pathname === "/onboarding") {
-    return <Navigate to="/" replace />;
-  }
-
   return <>{children}</>;
 }

@@ -1,6 +1,8 @@
 import { useRef, useEffect } from "react";
 import {
   createChart,
+  HistogramSeries,
+  LineSeries,
   ColorType,
   CrosshairMode,
   LineStyle,
@@ -79,6 +81,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
         secondsVisible: false,
         visible: showTimeAxis,
         tickMarkFormatter: swingTickMarkFormatter,
+        enableConflation: true,
       },
     });
 
@@ -122,7 +125,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       const rsiRows = data as RsiData[];
       if (rsiRows.length === 0) return;
 
-      const rsiSeries = chart.addLineSeries({
+      const rsiSeries = chart.addSeries(LineSeries, {
         color: "#8b5cf6",
         lineWidth: 1,
         priceLineVisible: false,
@@ -167,7 +170,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       if (macdRows.length === 0) return;
 
       // Histogram
-      const histSeries = chart.addHistogramSeries({
+      const histSeries = chart.addSeries(HistogramSeries, {
         priceFormat: { type: "price", precision: 2, minMove: 0.01 },
         priceScaleId: "right",
         priceLineVisible: false,
@@ -188,7 +191,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       );
 
       // MACD line
-      const macdLine = chart.addLineSeries({
+      const macdLine = chart.addSeries(LineSeries, {
         color: "#2563EB",
         lineWidth: 1,
         priceLineVisible: false,
@@ -202,7 +205,7 @@ export default function IndicatorPanel(props: IndicatorPanelProps) {
       );
 
       // Signal line
-      const signalLine = chart.addLineSeries({
+      const signalLine = chart.addSeries(LineSeries, {
         color: "#f59e0b",
         lineWidth: 1,
         priceLineVisible: false,
