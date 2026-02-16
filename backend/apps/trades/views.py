@@ -20,6 +20,8 @@ from apps.trades.serializers import (
     ActivateSerializer,
     CloseSerializer,
     RiskSummarySerializer,
+    SuggestLevelsRequestSerializer,
+    SuggestLevelsResponseSerializer,
     TradeAnalyticsSerializer,
     TradePlanCreateSerializer,
     TradePlanDetailSerializer,
@@ -29,6 +31,7 @@ from apps.trades.serializers import (
 from apps.trades.services.analytics import PortfolioAnalyticsService
 from apps.trades.services.plan_generator import PlanGeneratorService
 from apps.trades.services.risk_manager import RiskManagerService
+from apps.trades.services.suggest_levels import SuggestLevelsService
 from common.pagination import StandardResultsSetPagination
 
 logger = logging.getLogger(__name__)
@@ -83,6 +86,8 @@ class TradePlanViewSet(viewsets.ModelViewSet):
             return RiskSummarySerializer
         if self.action == "analytics":
             return TradeAnalyticsSerializer
+        if self.action == "suggest":
+            return SuggestLevelsRequestSerializer
         return TradePlanDetailSerializer
 
     def perform_create(self, serializer):
@@ -248,6 +253,33 @@ class TradePlanViewSet(viewsets.ModelViewSet):
         summary = RiskManagerService.get_risk_summary(request.user)
         serializer = RiskSummarySerializer(summary)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["post"], url_path="suggest")
+    def suggest(self, request):
+        """
+        Suggest stop-loss and target-price levels for a given stock and entry.
+        """
+        serializer = SuggestLevelsRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ticker = serializer.validated_data["ticker"]
+        entry_price = serializer.validated_data["entry_price"]
+        setup_type = serializer.validated_data.get("setup_type") or None
+
+        try:
+            result = SuggestLevelsService.suggest(
+                ticker=ticker,
+                entry_price=entry_price,
+                setup_type=setup_type,
+            )
+        except Exception as exc:
+            return Response(
+                {"error": {"code": "suggest_error", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response_serializer = SuggestLevelsResponseSerializer(result)
+        return Response(response_serializer.data)
 
     @action(detail=False, methods=["get"], url_path="analytics")
     def analytics(self, request):
