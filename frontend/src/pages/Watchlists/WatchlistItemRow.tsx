@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@tanstack/react-router";
 import { Trash2, Bell } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useRemoveWatchlistItem, useUpdateWatchlistItem } from "@/api/endpoints";
@@ -73,7 +73,7 @@ export default function WatchlistItemRow({
           <div className="mb-2 flex items-center justify-between">
             <div>
               <Link
-                to={`/stocks/${item.stock.ticker}`}
+                to="/stocks/$ticker" params={{ ticker: item.stock.ticker }}
                 className="text-lg font-bold text-[var(--text-primary)] hover:text-accent transition-colors"
               >
                 {item.stock.ticker}
@@ -188,7 +188,7 @@ export default function WatchlistItemRow({
       <tr className="border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] last:border-0">
         <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
           <Link
-            to={`/stocks/${item.stock.ticker}`}
+            to="/stocks/$ticker" params={{ ticker: item.stock.ticker }}
             className="hover:text-accent transition-colors"
           >
             {item.stock.ticker}

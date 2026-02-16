@@ -1,5 +1,7 @@
+import type { FileRoutesByTo } from "@/routeTree.gen";
+
 export interface TourStep {
-  route: string;
+  route: keyof FileRoutesByTo;
   targetSelector: string;
   title: string;
   description: string;

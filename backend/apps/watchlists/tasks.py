@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
     max_retries=2,
     default_retry_delay=60,
     acks_late=True,
+    ignore_result=True,
 )
 def check_price_alerts(self, target_date_str: Optional[str] = None) -> dict:
     """

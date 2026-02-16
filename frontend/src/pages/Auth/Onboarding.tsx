@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, DollarSign, Shield, Grid3X3 } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useUpdateProfile } from "@/api/endpoints";
@@ -64,10 +64,10 @@ export default function Onboarding() {
         onboarding_completed: true,
       });
       setUser(updatedUser);
-      navigate("/", { replace: true });
+      navigate({ to: "/", replace: true });
     } catch {
       // Fallback: navigate anyway
-      navigate("/", { replace: true });
+      navigate({ to: "/", replace: true });
     }
   }
 

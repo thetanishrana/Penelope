@@ -12,13 +12,10 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 app.conf.beat_schedule = {
-    "ingest-daily-bars": {
-        "task": "apps.market_data.tasks.ingest_daily_bars",
+    # Post-market pipeline: ingest -> indicators -> discovery + alerts (chained).
+    "daily-pipeline": {
+        "task": "apps.market_data.tasks.trigger_daily_pipeline",
         "schedule": crontab(minute=30, hour=16, day_of_week="1-5"),
-    },
-    "run-setup-discovery": {
-        "task": "apps.setups.tasks.run_setup_discovery",
-        "schedule": crontab(minute=0, hour=17, day_of_week="1-5"),
     },
     "generate-briefings": {
         "task": "apps.briefings.tasks.generate_briefings",
@@ -31,10 +28,6 @@ app.conf.beat_schedule = {
     "refresh-catalysts": {
         "task": "apps.briefings.tasks.refresh_catalysts",
         "schedule": crontab(minute=0, hour=18, day_of_week="0"),  # Sunday 6 PM ET
-    },
-    "check-price-alerts": {
-        "task": "apps.watchlists.tasks.check_price_alerts",
-        "schedule": crontab(minute=35, hour=16, day_of_week="1-5"),  # After bar ingestion
     },
 }
 

@@ -1,4 +1,4 @@
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import {
   X,
@@ -80,7 +80,7 @@ export default function SetupDetail({ setup, onClose }: SetupDetailProps) {
 
   function handlePlanTrade() {
     onClose();
-    navigate(`/trade-planner?setup=${setup.id}`);
+    navigate({ to: "/trade-planner", search: { setup: String(setup.id) } });
   }
 
   // Extract feature details
@@ -111,7 +111,7 @@ export default function SetupDetail({ setup, onClose }: SetupDetailProps) {
           <div className="flex items-center gap-3">
             <div>
               <h2 className="text-xl font-bold text-[var(--text-primary)]">
-                <Link to={`/stocks/${setup.stock.ticker}`} className="hover:text-accent transition-colors">
+                <Link to="/stocks/$ticker" params={{ ticker: setup.stock.ticker }} className="hover:text-accent transition-colors">
                   {setup.stock.ticker}
                 </Link>
               </h2>
