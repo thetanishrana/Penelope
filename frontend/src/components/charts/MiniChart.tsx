@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 import {
   createChart,
+  CandlestickSeries,
   ColorType,
   CrosshairMode,
   LineStyle,
@@ -88,7 +89,7 @@ export default function MiniChart({
     chartRef.current = chart;
 
     /* ─── Candlestick Series ─── */
-    const candleSeries = chart.addCandlestickSeries({
+    const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "#10b981",
       downColor: "#f43f5e",
       borderDownColor: "#f43f5e",

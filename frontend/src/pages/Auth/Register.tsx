@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRegister } from "@/api/endpoints";
 import { useAuthStore } from "@/stores/authStore";
@@ -33,7 +33,7 @@ export default function Register() {
       login(result.tokens.access, result.tokens.refresh);
       setUser(result.user);
       queryClient.removeQueries({ queryKey: ["user", "current"] });
-      navigate("/", { replace: true });
+      navigate({ to: "/", replace: true });
     } catch {
       setError("Registration failed. Email may already be in use.");
     }

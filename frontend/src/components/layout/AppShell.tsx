@@ -1,5 +1,5 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useMatchRoute } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
@@ -55,6 +55,52 @@ const navSections = [
 
 const allNavItems = navSections.flatMap((s) => [...s.items]);
 
+function SidebarLink({
+  item,
+  collapsed,
+}: {
+  item: (typeof navSections)[number]["items"][number];
+  collapsed: boolean;
+}) {
+  const matchRoute = useMatchRoute();
+  const isActive = !!matchRoute({ to: item.path, fuzzy: item.path !== "/" });
+
+  return (
+    <Link
+      to={item.path}
+      className={cn(
+        "relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+        "hover:bg-[var(--sidebar-hover)]",
+        isActive
+          ? "text-[var(--text-inverse)]"
+          : "text-[var(--text-secondary)] hover:text-[var(--text-inverse)]",
+        collapsed && "justify-center px-2",
+      )}
+    >
+      {isActive && (
+        <motion.div
+          layoutId="sidebar-active"
+          className="absolute inset-0 rounded-md bg-[var(--sidebar-active)]"
+          transition={{
+            type: "spring",
+            damping: 25,
+            stiffness: 300,
+          }}
+        />
+      )}
+      <item.icon className="relative h-5 w-5 shrink-0" />
+      {!collapsed && (
+        <>
+          <span className="relative flex-1">{item.label}</span>
+          <kbd className="relative rounded border border-[var(--sidebar-border)] bg-[var(--sidebar-muted)] px-1.5 py-0.5 text-[10px] text-[var(--text-tertiary)]">
+            {item.shortcut}
+          </kbd>
+        </>
+      )}
+    </Link>
+  );
+}
+
 export function AppShell({ children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -75,7 +121,7 @@ export function AppShell({ children }: AppShellProps) {
       logoutMutation.mutate(refreshToken);
     }
     logout();
-    navigate("/login");
+    navigate({ to: "/login" });
   }
 
   // Keyboard shortcuts: Alt+1..4
@@ -86,7 +132,7 @@ export function AppShell({ children }: AppShellProps) {
       const item = allNavItems[idx];
       if (idx >= 0 && item) {
         e.preventDefault();
-        navigate(item.path);
+        navigate({ to: item.path });
       }
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -137,46 +183,7 @@ export function AppShell({ children }: AppShellProps) {
               )}
               <div className="space-y-1">
                 {section.items.map((item) => (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    end={item.path === "/"}
-                    className={({ isActive }) =>
-                      cn(
-                        "relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                        "hover:bg-[var(--sidebar-hover)]",
-                        isActive
-                          ? "text-[var(--text-inverse)]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text-inverse)]",
-                        collapsed && "justify-center px-2",
-                      )
-                    }
-                  >
-                    {({ isActive }) => (
-                      <>
-                        {isActive && (
-                          <motion.div
-                            layoutId="sidebar-active"
-                            className="absolute inset-0 rounded-md bg-[var(--sidebar-active)]"
-                            transition={{
-                              type: "spring",
-                              damping: 25,
-                              stiffness: 300,
-                            }}
-                          />
-                        )}
-                        <item.icon className="relative h-5 w-5 shrink-0" />
-                        {!collapsed && (
-                          <>
-                            <span className="relative flex-1">{item.label}</span>
-                            <kbd className="relative rounded border border-[var(--sidebar-border)] bg-[var(--sidebar-muted)] px-1.5 py-0.5 text-[10px] text-[var(--text-tertiary)]">
-                              {item.shortcut}
-                            </kbd>
-                          </>
-                        )}
-                      </>
-                    )}
-                  </NavLink>
+                  <SidebarLink key={item.path} item={item} collapsed={collapsed} />
                 ))}
               </div>
             </div>
@@ -278,7 +285,7 @@ export function AppShell({ children }: AppShellProps) {
                 <button
                   onClick={() => {
                     setUserMenuOpen(false);
-                    navigate("/profile");
+                    navigate({ to: "/profile" });
                   }}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",

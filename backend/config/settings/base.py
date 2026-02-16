@@ -19,7 +19,7 @@ env = environ.Env(
     CORS_ALLOWED_ORIGINS=(list, []),
     CORS_ALLOW_ALL_ORIGINS=(bool, False),
     CELERY_BROKER_URL=(str, "redis://localhost:6379/0"),
-    CELERY_RESULT_BACKEND=(str, "redis://localhost:6379/1"),
+    CELERY_RESULT_BACKEND=(str, "redis://localhost:6379/2"),
     DATABASE_URL=(str, "postgres://penelope:penelope@localhost:5432/penelope"),
 )
 
@@ -194,7 +194,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ),
     "DEFAULT_RENDERER_CLASSES": (
-        "rest_framework.renderers.JSONRenderer",
+        "drf_orjson_renderer.renderers.ORJSONRenderer",
     ),
     "EXCEPTION_HANDLER": "common.exceptions.custom_exception_handler",
     "DEFAULT_THROTTLE_CLASSES": (
@@ -253,6 +253,11 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
+    },
+    "briefings": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("BRIEFING_CACHE_URL", default="redis://localhost:6379/3"),
+        "TIMEOUT": 4 * 60 * 60,  # 4 hours
     },
 }
 

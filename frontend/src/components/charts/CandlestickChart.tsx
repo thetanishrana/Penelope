@@ -1,6 +1,9 @@
 import { useRef, useEffect, useCallback, useState } from "react";
 import {
   createChart,
+  CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
   ColorType,
   CrosshairMode,
   LineStyle,
@@ -108,13 +111,14 @@ export default function CandlestickChart({
         timeVisible: false,
         secondsVisible: false,
         tickMarkFormatter: swingTickMarkFormatter,
+        enableConflation: true,
       },
     });
 
     chartRef.current = chart;
 
     /* ─── Candlestick Series ─── */
-    const candleSeries = chart.addCandlestickSeries({
+    const candleSeries = chart.addSeries(CandlestickSeries, {
       upColor: "#10b981",
       downColor: "#f43f5e",
       borderDownColor: "#f43f5e",
@@ -125,7 +129,7 @@ export default function CandlestickChart({
     candleSeriesRef.current = candleSeries;
 
     /* ─── Volume Histogram Series ─── */
-    const volumeSeries = chart.addHistogramSeries({
+    const volumeSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: "volume" },
       priceScaleId: "volume",
     });
@@ -248,7 +252,7 @@ export default function CandlestickChart({
     for (const { key, enabled } of emaKeys) {
       if (!enabled || !emaData[key] || emaData[key]!.length === 0) continue;
 
-      const lineSeries = chart.addLineSeries({
+      const lineSeries = chart.addSeries(LineSeries, {
         color: EMA_COLORS[key],
         lineWidth: 1,
         priceLineVisible: false,

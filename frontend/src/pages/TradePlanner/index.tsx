@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearch } from "@tanstack/react-router";
 import { LineChart } from "lucide-react";
 import { useSetup, useSetupChartData, useTradePlan } from "@/api/endpoints";
 import { extractEmaData } from "@/lib/chartData";
@@ -9,9 +9,10 @@ import PlanChart from "@/components/charts/PlanChart";
 import PlanForm from "./PlanForm";
 
 export default function TradePlanner() {
-  const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const setupId = searchParams.get("setup");
+  const params = useParams({ strict: false });
+  const search = useSearch({ strict: false }) as { setup?: string };
+  const id = (params as { id?: string }).id;
+  const setupId = search.setup;
 
   const planId = id ? parseInt(id, 10) : null;
   const setupIdNum = setupId ? parseInt(setupId, 10) : null;

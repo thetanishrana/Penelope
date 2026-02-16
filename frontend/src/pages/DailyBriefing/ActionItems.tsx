@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
   Target,
@@ -90,11 +90,11 @@ function ActionItemCard({ item }: { item: ActionItem }) {
 
   function handleAction() {
     if (config.action === "Plan Trade" && item.ticker) {
-      navigate(`/trade-planner`);
+      navigate({ to: "/trade-planner" });
     } else if (config.action === "Close Position") {
-      navigate("/portfolio");
+      navigate({ to: "/portfolio" });
     } else {
-      navigate("/discover");
+      navigate({ to: "/discover" });
     }
   }
 

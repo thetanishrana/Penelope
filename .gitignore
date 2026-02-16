@@ -71,4 +71,7 @@ celerybeat.pid
 *.bak
 *.tmp
 
+#docs/
+
 CLAUDE.md
+docs/session_summary_2026-02-15.md

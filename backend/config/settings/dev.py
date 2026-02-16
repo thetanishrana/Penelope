@@ -41,7 +41,7 @@ ACCOUNT_EMAIL_VERIFICATION = "none"
 # ---------------------------------------------------------------------------
 
 REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = (  # noqa: F405
-    "rest_framework.renderers.JSONRenderer",
+    "drf_orjson_renderer.renderers.ORJSONRenderer",
     "rest_framework.renderers.BrowsableAPIRenderer",
 )
 

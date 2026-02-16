@@ -4,7 +4,11 @@ Test settings for Penelope project.
 Optimized for fast test execution.
 """
 
+import environ
+
 from .base import *  # noqa: F401, F403
+
+env = environ.Env()
 
 # ---------------------------------------------------------------------------
 # General
@@ -20,12 +24,17 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
 # Database - fast PostgreSQL config or SQLite fallback
 # ---------------------------------------------------------------------------
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
+if env("DATABASE_URL", default=""):
+    DATABASES = {
+        "default": env.db("DATABASE_URL"),
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": ":memory:",
+        }
+    }
 
 # ---------------------------------------------------------------------------
 # Password hashing - use fast hasher for tests
@@ -68,7 +77,10 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {}  # noqa: F405
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-    }
+    },
+    "briefings": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    },
 }
 
 # ---------------------------------------------------------------------------
