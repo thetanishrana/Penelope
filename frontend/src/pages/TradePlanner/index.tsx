@@ -1,12 +1,19 @@
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useState } from "react";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { LineChart } from "lucide-react";
-import { useSetup, useSetupChartData, useTradePlan } from "@/api/endpoints";
+import {
+  useSetup,
+  useStockBars,
+  useTradePlan,
+  useSuggestLevels,
+} from "@/api/endpoints";
 import { extractEmaData } from "@/lib/chartData";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
 import { PageHeader } from "@/components/ui";
-import PlanChart from "@/components/charts/PlanChart";
-import PlanForm from "./PlanForm";
+import PlanChartV2 from "@/components/charts/PlanChartV2";
+import PlanToolbar, { type PlacementMode } from "./PlanToolbar";
+import FloatingSummary from "./FloatingSummary";
+import StockSearch from "./StockSearch";
 
 export default function TradePlanner() {
   const params = useParams({ strict: false });
@@ -17,27 +24,59 @@ export default function TradePlanner() {
   const planId = id ? parseInt(id, 10) : null;
   const setupIdNum = setupId ? parseInt(setupId, 10) : null;
 
-  // Fetch setup data if coming from a setup
+  // Fetch setup data if coming from Discover
   const { data: setup, isLoading: setupLoading } = useSetup(setupIdNum ?? 0);
-  const { data: setupChartData, isLoading: chartDataLoading } =
-    useSetupChartData(setupIdNum ?? setup?.id ?? 0);
 
   // Fetch existing plan if editing
-  const { data: existingPlan, isLoading: planLoading } = useTradePlan(
-    planId ?? 0,
+  const { data: existingPlan, isLoading: planLoading } = useTradePlan(planId ?? 0);
+
+  const {
+    entryPrice,
+    stopLoss,
+    targetPrice,
+    selectedStock,
+    setField,
+    setSelectedStock,
+    setSetupType,
+    reset,
+  } = useTradeFormStore();
+
+  const [activeMode, setActiveMode] = useState<PlacementMode>(null);
+  const [suggestedStop, setSuggestedStop] = useState<number | undefined>();
+  const [suggestedTarget, setSuggestedTarget] = useState<number | undefined>();
+  const [stopReasoning, setStopReasoning] = useState<string | undefined>();
+  const [targetReasoning, setTargetReasoning] = useState<string | undefined>();
+
+  const suggestLevels = useSuggestLevels();
+
+  // Fetch bars for the selected stock
+  const { data: stockBars, isLoading: barsLoading } = useStockBars(
+    selectedStock?.ticker ?? "",
   );
 
-  const { entryPrice, stopLoss, targetPrice, setField, reset } =
-    useTradeFormStore();
+  // Populate from setup
+  useEffect(() => {
+    if (setup) {
+      setField("entryPrice", setup.suggested_entry);
+      setField("stopLoss", setup.suggested_stop);
+      setField("targetPrice", setup.suggested_target);
+      setSelectedStock(setup.stock);
+      setSetupType(setup.setup_type);
+    }
+  }, [setup, setField, setSelectedStock, setSetupType]);
 
-  // Populate form from existing plan
+  // Populate from existing plan
   useEffect(() => {
     if (existingPlan) {
       setField("entryPrice", existingPlan.entry_price);
       setField("stopLoss", existingPlan.stop_loss);
       setField("targetPrice", existingPlan.target_price);
+      setSelectedStock(existingPlan.stock);
+      if (existingPlan.notes) {
+        useTradeFormStore.getState().setNotes(existingPlan.notes);
+      }
     }
-  }, [existingPlan, setField]);
+  }, [existingPlan, setField, setSelectedStock]);
 
   // Reset form on unmount
   useEffect(() => {
@@ -46,10 +85,10 @@ export default function TradePlanner() {
     };
   }, [reset]);
 
-  const isLoading = setupLoading || chartDataLoading || planLoading;
+  const isLoading = setupLoading || planLoading;
 
   // Build chart bars
-  const bars = (setupChartData ?? []).map((bar) => ({
+  const bars = (stockBars ?? []).map((bar) => ({
     time: bar.time,
     open: bar.open,
     high: bar.high,
@@ -58,83 +97,160 @@ export default function TradePlanner() {
     volume: bar.volume,
   }));
 
-  const emaData = extractEmaData(setupChartData);
+  const emaData = extractEmaData(stockBars);
 
-  const handleEntryChange = useCallback(
-    (price: number) => setField("entryPrice", price),
+  // Mode-based price placement
+  const handlePricePlace = useCallback(
+    (mode: "entry" | "stop" | "target", price: number) => {
+      switch (mode) {
+        case "entry":
+          setField("entryPrice", price);
+          break;
+        case "stop":
+          setField("stopLoss", price);
+          break;
+        case "target":
+          setField("targetPrice", price);
+          break;
+      }
+      setActiveMode(null); // Clear mode after placement
+    },
     [setField],
   );
-  const handleStopChange = useCallback(
-    (price: number) => setField("stopLoss", price),
-    [setField],
-  );
-  const handleTargetChange = useCallback(
-    (price: number) => setField("targetPrice", price),
-    [setField],
-  );
+
+  // Suggest handlers
+  const handleSuggestStop = useCallback(() => {
+    if (!selectedStock || entryPrice <= 0) return;
+    suggestLevels.mutate(
+      {
+        ticker: selectedStock.ticker,
+        entry_price: entryPrice,
+        setup_type: useTradeFormStore.getState().setupType ?? undefined,
+      },
+      {
+        onSuccess: (data) => {
+          setSuggestedStop(data.suggested_stop);
+          setStopReasoning(data.stop_reasoning);
+          if (data.suggested_target) {
+            setSuggestedTarget(data.suggested_target);
+            setTargetReasoning(data.target_reasoning);
+          }
+        },
+      },
+    );
+  }, [selectedStock, entryPrice, suggestLevels]);
+
+  const handleSuggestTarget = useCallback(() => {
+    if (!selectedStock || entryPrice <= 0) return;
+    suggestLevels.mutate(
+      {
+        ticker: selectedStock.ticker,
+        entry_price: entryPrice,
+        setup_type: useTradeFormStore.getState().setupType ?? undefined,
+      },
+      {
+        onSuccess: (data) => {
+          setSuggestedTarget(data.suggested_target);
+          setTargetReasoning(data.target_reasoning);
+          if (data.suggested_stop) {
+            setSuggestedStop(data.suggested_stop);
+            setStopReasoning(data.stop_reasoning);
+          }
+        },
+      },
+    );
+  }, [selectedStock, entryPrice, suggestLevels]);
+
+  const handleAcceptSuggestedStop = useCallback(() => {
+    if (suggestedStop) {
+      setField("stopLoss", suggestedStop);
+      setSuggestedStop(undefined);
+      setStopReasoning(undefined);
+    }
+  }, [suggestedStop, setField]);
+
+  const handleAcceptSuggestedTarget = useCallback(() => {
+    if (suggestedTarget) {
+      setField("targetPrice", suggestedTarget);
+      setSuggestedTarget(undefined);
+      setTargetReasoning(undefined);
+    }
+  }, [suggestedTarget, setField]);
 
   return (
     <div className="flex h-full flex-col">
-      {/* Page Header */}
-      <div className="mb-4">
+      {/* Page Header with Stock Search */}
+      <div className="mb-3 flex items-center justify-between">
         <PageHeader
           icon={<LineChart className="h-8 w-8" />}
           title="Trade Planner"
           subtitle={
             setup
-              ? `Planning trade for ${setup.stock.ticker}`
+              ? `Planning from ${setup.stock.ticker} setup`
               : existingPlan
                 ? `Editing plan #${existingPlan.id}`
-                : "Plan and size your trades with precision"
+                : "Chart-first trade planning"
           }
         />
+        {!setup && <StockSearch />}
       </div>
 
-      {/* Split Layout */}
-      <div className="flex flex-1 flex-col gap-4 lg:flex-row lg:overflow-hidden">
-        {/* Left: Chart (65%) */}
-        <div data-tour="planner-chart" className="flex-1 overflow-hidden rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] lg:w-[65%]">
-          {isLoading ? (
-            <div className="flex h-full min-h-[400px] items-center justify-center">
-              <div className="text-center">
-                <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-                <p className="text-sm text-[var(--text-secondary)]">
-                  Loading chart data...
-                </p>
-              </div>
+      {/* Chart-first layout */}
+      <div className="relative flex-1 overflow-hidden rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
+        {isLoading || barsLoading ? (
+          <div className="flex h-full min-h-[500px] items-center justify-center">
+            <div className="text-center">
+              <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+              <p className="text-sm text-[var(--text-secondary)]">
+                Loading chart data...
+              </p>
             </div>
-          ) : bars.length > 0 ? (
-            <div className="h-full min-h-[400px] p-2">
-              <PlanChart
-                bars={bars}
-                emaData={emaData}
-                entryPrice={entryPrice}
-                stopLoss={stopLoss}
-                targetPrice={targetPrice}
-                onEntryChange={handleEntryChange}
-                onStopChange={handleStopChange}
-                onTargetChange={handleTargetChange}
-              />
+          </div>
+        ) : bars.length > 0 ? (
+          <div className="relative h-full min-h-[500px]">
+            <PlanChartV2
+              bars={bars}
+              emaData={emaData}
+              entryPrice={entryPrice}
+              stopLoss={stopLoss}
+              targetPrice={targetPrice}
+              activeMode={activeMode}
+              onPricePlace={handlePricePlace}
+              suggestedStop={suggestedStop}
+              suggestedTarget={suggestedTarget}
+              stopReasoning={stopReasoning}
+              targetReasoning={targetReasoning}
+              onAcceptSuggestedStop={handleAcceptSuggestedStop}
+              onAcceptSuggestedTarget={handleAcceptSuggestedTarget}
+            />
+            <FloatingSummary setup={setup ?? null} />
+          </div>
+        ) : (
+          <div className="flex h-full min-h-[500px] items-center justify-center">
+            <div className="text-center">
+              <LineChart className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
+              <p className="text-sm text-[var(--text-secondary)]">
+                {selectedStock
+                  ? "No chart data available for this stock"
+                  : "Search and select a stock to begin"}
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-tertiary)]">
+                Use the toolbar below to place entry, stop, and target levels
+              </p>
             </div>
-          ) : (
-            <div className="flex h-full min-h-[400px] items-center justify-center">
-              <div className="text-center">
-                <LineChart className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
-                <p className="text-sm text-[var(--text-secondary)]">
-                  Select a stock or load a setup to view the chart
-                </p>
-                <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-                  Price annotations will sync with the form inputs
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
+      </div>
 
-        {/* Right: Form Panel (35%) */}
-        <div data-tour="planner-form" className="overflow-hidden rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] lg:w-[35%]">
-          <PlanForm setup={setup ?? null} existingPlan={existingPlan ?? null} />
-        </div>
+      {/* Toolbar below chart */}
+      <div className="mt-3">
+        <PlanToolbar
+          activeMode={activeMode}
+          onModeChange={setActiveMode}
+          onSuggestStop={handleSuggestStop}
+          onSuggestTarget={handleSuggestTarget}
+          isSuggesting={suggestLevels.isPending}
+        />
       </div>
     </div>
   );

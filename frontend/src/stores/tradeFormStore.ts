@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Stock } from "@/types";
 
 interface TradeFormState {
   entryPrice: number;
@@ -9,11 +10,17 @@ interface TradeFormState {
   shares: number;
   riskAmount: number;
   riskReward: number;
+  selectedStock: Stock | null;
+  notes: string;
+  setupType: string | null;
 
   setField: <K extends keyof TradeFormFields>(
     key: K,
     value: TradeFormFields[K],
   ) => void;
+  setSelectedStock: (stock: Stock | null) => void;
+  setNotes: (notes: string) => void;
+  setSetupType: (type: string | null) => void;
   calculatePosition: () => void;
   reset: () => void;
 }
@@ -27,17 +34,7 @@ type TradeFormFields = Pick<
   | "riskPercent"
 >;
 
-const defaultFormState: Pick<
-  TradeFormState,
-  | "entryPrice"
-  | "stopLoss"
-  | "targetPrice"
-  | "accountSize"
-  | "riskPercent"
-  | "shares"
-  | "riskAmount"
-  | "riskReward"
-> = {
+const defaultFormState = {
   entryPrice: 0,
   stopLoss: 0,
   targetPrice: 0,
@@ -46,6 +43,9 @@ const defaultFormState: Pick<
   shares: 0,
   riskAmount: 0,
   riskReward: 0,
+  selectedStock: null as Stock | null,
+  notes: "",
+  setupType: null as string | null,
 };
 
 export const useTradeFormStore = create<TradeFormState>((set, get) => ({
@@ -53,6 +53,18 @@ export const useTradeFormStore = create<TradeFormState>((set, get) => ({
 
   setField: (key, value) => {
     set({ [key]: value });
+  },
+
+  setSelectedStock: (stock) => {
+    set({ selectedStock: stock });
+  },
+
+  setNotes: (notes) => {
+    set({ notes });
+  },
+
+  setSetupType: (type) => {
+    set({ setupType: type });
   },
 
   calculatePosition: () => {
