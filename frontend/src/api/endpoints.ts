@@ -21,6 +21,7 @@ import type {
   SectorSummary,
   RiskSummary,
   PortfolioAnalytics,
+  SuggestLevelsResponse,
   PaginatedResponse,
   AuthTokens,
   SetupFilters,
@@ -51,6 +52,7 @@ const ENDPOINTS = {
   CREATE_FROM_SETUP: (setupId: number) => `/v1/trade-plans/from-setup/${setupId}/`,
   ACTIVATE_PLAN: (id: number) => `/v1/trade-plans/${id}/activate/`,
   CLOSE_PLAN: (id: number) => `/v1/trade-plans/${id}/close/`,
+  SUGGEST_LEVELS: "/v1/trade-plans/suggest/",
   RISK_SUMMARY: "/v1/trade-plans/risk-summary/",
   ANALYTICS: "/v1/trade-plans/analytics/",
 
@@ -411,6 +413,22 @@ export function useClosePlan() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
       queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
+    },
+  });
+}
+
+export function useSuggestLevels() {
+  return useMutation({
+    mutationFn: async (payload: {
+      ticker: string;
+      entry_price: number;
+      setup_type?: string;
+    }) => {
+      const { data } = await apiClient.post<SuggestLevelsResponse>(
+        ENDPOINTS.SUGGEST_LEVELS,
+        payload,
+      );
+      return data;
     },
   });
 }

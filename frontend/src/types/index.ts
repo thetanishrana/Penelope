@@ -255,6 +255,13 @@ export interface PortfolioAnalytics {
   equity_curve: EquityCurvePoint[];
 }
 
+export interface SuggestLevelsResponse {
+  suggested_stop: number;
+  suggested_target: number;
+  stop_reasoning: string;
+  target_reasoning: string;
+}
+
 /* ─── API Response Wrappers ─── */
 
 export interface PaginatedResponse<T> {

@@ -286,3 +286,25 @@ class TradeAnalyticsSerializer(serializers.Serializer):
     performance_by_setup = serializers.DictField()
     performance_by_sector = serializers.DictField()
     equity_curve = serializers.ListField(child=serializers.DictField())
+
+
+class SuggestLevelsRequestSerializer(serializers.Serializer):
+    """Serializer for the suggest-levels request."""
+
+    ticker = serializers.CharField(max_length=10)
+    entry_price = serializers.DecimalField(max_digits=10, decimal_places=4)
+    setup_type = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_entry_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Entry price must be positive.")
+        return value
+
+
+class SuggestLevelsResponseSerializer(serializers.Serializer):
+    """Serializer for the suggest-levels response."""
+
+    suggested_stop = serializers.DecimalField(max_digits=10, decimal_places=4)
+    suggested_target = serializers.DecimalField(max_digits=10, decimal_places=4)
+    stop_reasoning = serializers.CharField()
+    target_reasoning = serializers.CharField()
