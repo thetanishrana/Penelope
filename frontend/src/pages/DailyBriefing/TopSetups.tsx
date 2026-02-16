@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfidenceGauge, Button, InfoTip } from "@/components/ui";
@@ -99,7 +99,7 @@ function SetupCard({ setup }: { setup: Setup }) {
           variant="outline"
           fullWidth
           iconRight={<ArrowRight className="h-4 w-4" />}
-          onClick={() => navigate(`/trade-planner?setup=${setup.id}`)}
+          onClick={() => navigate({ to: "/trade-planner", search: { setup: String(setup.id) } })}
         >
           Plan Trade
         </Button>
@@ -122,7 +122,7 @@ export default function TopSetups({ setups }: TopSetupsProps) {
           <p className="text-sm text-[var(--text-secondary)]">
             No setups identified for today. Check back after the next scan.
           </p>
-          <Button variant="secondary" size="sm" onClick={() => browseNavigate("/discover")}>
+          <Button variant="secondary" size="sm" onClick={() => browseNavigate({ to: "/discover" })}>
             Browse All Setups
           </Button>
         </div>

@@ -16,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 import yfinance as yf
-from django.core.cache import cache
+from django.core.cache import caches
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -126,7 +126,8 @@ class BriefingGeneratorService:
         today = timezone.localdate()
         cache_key = f"briefing:{user.id}:{today.isoformat()}"
 
-        cached = cache.get(cache_key)
+        briefing_cache = caches["briefings"]
+        cached = briefing_cache.get(cache_key)
         if cached is not None:
             logger.debug("Cache hit for briefing key %s.", cache_key)
             return cached
@@ -135,7 +136,7 @@ class BriefingGeneratorService:
         briefing = BriefingGeneratorService.generate_briefing(user)
 
         try:
-            cache.set(cache_key, briefing, timeout=BRIEFING_CACHE_TTL)
+            briefing_cache.set(cache_key, briefing, timeout=BRIEFING_CACHE_TTL)
         except Exception:
             logger.exception("Failed to cache briefing for key %s.", cache_key)
 

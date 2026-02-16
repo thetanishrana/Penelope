@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ConfidenceGauge, Button, InfoTip } from "@/components/ui";
@@ -48,7 +48,7 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
   const navigate = useNavigate();
   function handlePlanTrade(e: React.MouseEvent) {
     e.stopPropagation();
-    navigate(`/trade-planner?setup=${setup.id}`);
+    navigate({ to: "/trade-planner", search: { setup: String(setup.id) } });
   }
 
   return (
@@ -63,7 +63,7 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
         <div className="min-w-0">
           <h3 className="text-lg font-bold text-[var(--text-primary)]">
             <Link
-              to={`/stocks/${setup.stock.ticker}`}
+              to="/stocks/$ticker" params={{ ticker: setup.stock.ticker }}
               onClick={(e) => e.stopPropagation()}
               className="hover:text-accent transition-colors"
             >

@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 import {
   createChart,
+  AreaSeries,
   ColorType,
   type IChartApi,
   type Time,
@@ -49,7 +50,7 @@ export default function EquityCurve({ data }: EquityCurveProps) {
     const finalPnl = data[data.length - 1]?.cumulative_pnl ?? 0;
     const isPositive = finalPnl >= 0;
 
-    const series = chart.addAreaSeries({
+    const series = chart.addSeries(AreaSeries, {
       lineColor: isPositive ? "#10b981" : "#f43f5e",
       topColor: isPositive ? "rgba(16,185,129,0.3)" : "rgba(244,63,94,0.3)",
       bottomColor: isPositive ? "rgba(16,185,129,0.02)" : "rgba(244,63,94,0.02)",

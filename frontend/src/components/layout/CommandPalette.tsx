@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -26,41 +26,41 @@ export default function CommandPalette() {
       id: "briefing",
       label: "Go to Daily Briefing",
       shortcut: "Alt+1",
-      action: () => navigate("/"),
+      action: () => navigate({ to: "/" }),
     },
     {
       id: "discover",
       label: "Go to Discover",
       shortcut: "Alt+2",
-      action: () => navigate("/discover"),
+      action: () => navigate({ to: "/discover" }),
     },
     {
       id: "planner",
       label: "Go to Trade Planner",
       shortcut: "Alt+3",
-      action: () => navigate("/trade-planner"),
+      action: () => navigate({ to: "/trade-planner" }),
     },
     {
       id: "portfolio",
       label: "Go to Portfolio",
       shortcut: "Alt+4",
-      action: () => navigate("/portfolio"),
+      action: () => navigate({ to: "/portfolio" }),
     },
     {
       id: "watchlists",
       label: "Go to Watchlists",
       shortcut: "Alt+5",
-      action: () => navigate("/watchlists"),
+      action: () => navigate({ to: "/watchlists" }),
     },
     {
       id: "new-plan",
       label: "New Trade Plan",
-      action: () => navigate("/trade-planner"),
+      action: () => navigate({ to: "/trade-planner" }),
     },
     {
       id: "search-setups",
       label: "Search Setups",
-      action: () => navigate("/discover"),
+      action: () => navigate({ to: "/discover" }),
     },
     {
       id: "tour",

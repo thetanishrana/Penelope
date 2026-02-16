@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { Save, Play, Search } from "lucide-react";
 import { Button, Input, InfoTip } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
@@ -135,7 +135,7 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
       }
 
       reset();
-      navigate(`/portfolio`);
+      navigate({ to: "/portfolio" });
     } catch {
       useToastStore.getState().addToast("error", "Failed to save trade plan.");
     }

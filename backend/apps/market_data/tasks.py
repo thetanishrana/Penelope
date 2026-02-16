@@ -11,7 +11,7 @@ import logging
 from datetime import date, datetime
 from typing import Optional
 
-from celery import shared_task
+from celery import chord, group, shared_task
 
 from apps.market_data.models import Stock
 
@@ -26,6 +26,7 @@ INDICATOR_BATCH_SIZE = 50
     max_retries=2,
     default_retry_delay=60,
     acks_late=True,
+    ignore_result=True,
 )
 def ingest_daily_bars(self, target_date_str: Optional[str] = None) -> dict:
     """
@@ -64,6 +65,7 @@ def ingest_daily_bars(self, target_date_str: Optional[str] = None) -> dict:
     max_retries=1,
     default_retry_delay=30,
     acks_late=True,
+    ignore_result=True,
 )
 def compute_indicators_for_stock(self, stock_id: int) -> dict:
     """
@@ -155,3 +157,94 @@ def _fan_out_indicator_tasks() -> None:
         len(chunks),
         len(stock_ids),
     )
+
+
+def _build_indicator_chord_chunks() -> list[list[int]]:
+    """Return chunked stock ID lists for indicator batch tasks."""
+    stock_ids = list(
+        Stock.objects.filter(is_active=True).values_list("id", flat=True).order_by("id")
+    )
+    return [stock_ids[i : i + INDICATOR_BATCH_SIZE] for i in range(0, len(stock_ids), INDICATOR_BATCH_SIZE)]
+
+
+# ------------------------------------------------------------------
+# Pipeline orchestration
+# ------------------------------------------------------------------
+
+
+@shared_task(
+    name="apps.market_data.tasks.trigger_daily_pipeline",
+    bind=True,
+    max_retries=0,
+    acks_late=True,
+    ignore_result=True,
+)
+def trigger_daily_pipeline(self, target_date_str: Optional[str] = None) -> None:
+    """
+    Daily post-market pipeline: ingest bars, compute indicators, then
+    run setup discovery and price alert checks in parallel.
+
+    Replaces three independent beat entries with a single chained
+    pipeline so downstream tasks never run on stale data.
+    """
+    from apps.market_data.services.ingestion import DataIngestionService
+
+    target_date: Optional[date] = None
+    if target_date_str:
+        try:
+            target_date = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            logger.error("Invalid date string '%s' -- falling back to today.", target_date_str)
+
+    # Ingest OHLCV bars synchronously within this task.
+    service = DataIngestionService()
+    result = service.ingest_daily_bars(target_date=target_date)
+    logger.info("Ingestion complete: %s", result)
+
+    # Build indicator batch tasks and chain downstream work.
+    chunks = _build_indicator_chord_chunks()
+    if not chunks:
+        logger.info("No active stocks -- skipping indicator computation and downstream tasks.")
+        return
+
+    downstream = group(
+        run_setup_discovery_sig(),
+        check_price_alerts_sig(),
+    )
+
+    # chord: all indicator batches must finish before discovery + alerts run.
+    indicator_tasks = [compute_indicators_batch.s(chunk) for chunk in chunks]
+    chord(indicator_tasks)(downstream)
+
+    logger.info(
+        "Pipeline dispatched: %d indicator batches -> [setup_discovery, price_alerts].",
+        len(chunks),
+    )
+
+
+def _on_pipeline_failure(self, exc, task_id, args, kwargs, einfo):
+    """Failure callback for pipeline tasks -- logs a critical error."""
+    logger.critical(
+        "Daily pipeline task %s FAILED: %s",
+        task_id,
+        exc,
+        exc_info=einfo,
+    )
+
+
+# Attach the failure handler to the pipeline task.
+trigger_daily_pipeline.on_failure = _on_pipeline_failure
+
+
+def run_setup_discovery_sig():
+    """Return an immutable Celery signature for setup discovery."""
+    from celery import signature
+
+    return signature("apps.setups.tasks.run_setup_discovery", immutable=True)
+
+
+def check_price_alerts_sig():
+    """Return an immutable Celery signature for price alerts."""
+    from celery import signature
+
+    return signature("apps.watchlists.tasks.check_price_alerts", immutable=True)

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "@tanstack/react-router";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradePlans, useClosePlan } from "@/api/endpoints";
 import { Inbox } from "lucide-react";
@@ -99,7 +99,7 @@ export default function PortfolioStatus() {
           <p className="text-sm text-[var(--text-secondary)]">
             No active positions. Discover setups to plan your next trade.
           </p>
-          <Button variant="secondary" size="sm" onClick={() => navigate("/discover")}>
+          <Button variant="secondary" size="sm" onClick={() => navigate({ to: "/discover" })}>
             Discover Setups
           </Button>
         </div>

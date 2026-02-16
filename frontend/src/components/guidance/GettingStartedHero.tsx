@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Search, LineChart, Briefcase, X, Compass, Play } from "lucide-react";
 import { Button } from "@/components/ui";
