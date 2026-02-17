@@ -94,6 +94,7 @@ export default function CandlestickChart({
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
         fontFamily: CHART_FONT,
+        attributionLogo: false,
       },
       grid: {
         vertLines: { color: CHART_GRID },

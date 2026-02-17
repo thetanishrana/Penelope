@@ -29,7 +29,8 @@ if env_file.is_file():
     environ.Env.read_env(str(env_file))
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="insecure-dev-key-change-in-production")
+# Dev and test settings override this; prod.py requires the env var.
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
