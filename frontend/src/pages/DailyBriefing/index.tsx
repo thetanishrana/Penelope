@@ -89,11 +89,11 @@ export default function DailyBriefing() {
     );
   }
 
-  // Build header action: show P&L when positions exist, timestamp otherwise
+  // Header action: always show P&L when portfolio_status exists
   const headerAction = (() => {
     if (isLoading) return undefined;
 
-    if (hasPositions && briefing?.portfolio_status) {
+    if (briefing?.portfolio_status) {
       return (
         <div className="hidden text-right sm:block">
           <p className="text-sm text-[var(--text-secondary)]">Daily P&L</p>
@@ -114,16 +114,6 @@ export default function DailyBriefing() {
       );
     }
 
-    // No positions — show last-updated timestamp
-    if (dataUpdatedAt) {
-      return (
-        <div className="hidden items-center gap-1.5 text-xs text-[var(--text-tertiary)] sm:flex">
-          <Clock className="h-3.5 w-3.5" />
-          <span>Updated {formatDistanceToNowStrict(new Date(dataUpdatedAt), { addSuffix: true })}</span>
-        </div>
-      );
-    }
-
     return undefined;
   })();
 
@@ -139,8 +129,8 @@ export default function DailyBriefing() {
         />
       </motion.div>
 
-      {/* Last Updated (mobile — shown below header) */}
-      {!isLoading && dataUpdatedAt && hasPositions && (
+      {/* Last Updated */}
+      {!isLoading && dataUpdatedAt && (
         <motion.div variants={staggerItem}>
           <div className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
             <Clock className="h-3.5 w-3.5" />
