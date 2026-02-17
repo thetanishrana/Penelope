@@ -6,7 +6,8 @@ export type SetupType =
   | "MEAN_REVERSION"
   | "BULLISH_ENGULFING"
   | "BEARISH_ENGULFING"
-  | "BREAKDOWN";
+  | "BREAKDOWN"
+  | "EPISODIC_PIVOT";
 
 export type TradeStatus =
   | "PLANNED"
@@ -26,6 +27,7 @@ export interface Stock {
   industry: string;
   market_cap: number;
   is_active: boolean;
+  is_sp500: boolean;
 }
 
 export interface DailyBar {

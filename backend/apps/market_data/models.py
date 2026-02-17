@@ -47,6 +47,11 @@ class Stock(models.Model):
         default=True,
         help_text="False if the stock has been delisted or should be excluded.",
     )
+    is_sp500 = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True if this stock is a current S&P 500 constituent.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -158,3 +163,43 @@ class DailyBar(models.Model):
 
     def __str__(self) -> str:
         return f"{self.stock.ticker} {self.time}"
+
+
+class PipelineRun(models.Model):
+    """Audit log for data pipeline executions."""
+
+    RUN_TYPE_CHOICES = [
+        ("GROUPED_DAILY", "Grouped Daily Fetch"),
+        ("HISTORICAL_BACKFILL", "Historical Backfill"),
+        ("INDICATOR_COMPUTE", "Indicator Computation"),
+        ("SETUP_SCAN", "Setup Discovery Scan"),
+    ]
+    STATUS_CHOICES = [
+        ("RUNNING", "Running"),
+        ("SUCCESS", "Success"),
+        ("FAILED", "Failed"),
+    ]
+    REFRESH_TYPE_CHOICES = [
+        ("OPEN", "Open"),
+        ("CLOSE", "Close"),
+        ("BACKFILL", "Backfill"),
+    ]
+
+    run_type = models.CharField(max_length=30, choices=RUN_TYPE_CHOICES)
+    refresh_type = models.CharField(max_length=10, choices=REFRESH_TYPE_CHOICES, default="CLOSE")
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="RUNNING")
+    tickers_processed = models.IntegerField(default=0)
+    tickers_expected = models.IntegerField(default=0)
+    error_message = models.TextField(blank=True, default="")
+    api_calls_used = models.IntegerField(default=0)
+    duration_seconds = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = "pipeline run"
+        verbose_name_plural = "pipeline runs"
+
+    def __str__(self) -> str:
+        return f"{self.run_type} {self.refresh_type} @ {self.started_at:%Y-%m-%d %H:%M} [{self.status}]"

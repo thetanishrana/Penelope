@@ -12,6 +12,11 @@ app.config_from_object("django.conf:settings", namespace="CELERY")
 app.autodiscover_tasks()
 
 app.conf.beat_schedule = {
+    # Morning open refresh: bars + indicators only (no setup discovery).
+    "open-refresh": {
+        "task": "apps.market_data.tasks.trigger_open_refresh",
+        "schedule": crontab(minute=0, hour=10, day_of_week="1-5"),
+    },
     # Post-market pipeline: ingest -> indicators -> discovery + alerts (chained).
     "daily-pipeline": {
         "task": "apps.market_data.tasks.trigger_daily_pipeline",

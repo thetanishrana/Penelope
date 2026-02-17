@@ -189,6 +189,16 @@ class PreFilterService:
                 | Q(latest_relative_volume__isnull=True)
             )
 
+        elif setup_type == SetupType.EPISODIC_PIVOT:
+            # Episodic pivot: volume surge proxy + momentum.
+            qs = qs.filter(
+                Q(latest_relative_volume__gte=1.5)
+                | Q(latest_relative_volume__isnull=True)
+            )
+            qs = qs.filter(
+                Q(latest_rsi_14__gte=50) | Q(latest_rsi_14__isnull=True)
+            )
+
         else:
             logger.warning("Unknown setup type '%s'; no extra filter applied.", setup_type)
 
