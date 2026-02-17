@@ -33,7 +33,7 @@ def get_provider() -> MarketDataProvider:
 
     provider_name = getattr(settings, "DATA_PROVIDER", "yfinance").lower()
 
-    if provider_name == "polygon":
+    if provider_name in ("polygon", "massive"):
         from apps.market_data.services.providers.polygon_provider import PolygonProvider
         _provider_instance = PolygonProvider()
     else:
