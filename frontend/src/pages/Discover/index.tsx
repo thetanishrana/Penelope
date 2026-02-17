@@ -7,12 +7,10 @@ import { useFilterStore } from "@/stores/filterStore";
 import { staggerContainer, staggerItem } from "@/components/motion";
 import SetupFilters from "./SetupFilters";
 import SetupCard from "./SetupCard";
-import SetupDetail from "./SetupDetail";
 import SectorHeatmap from "./SectorHeatmap";
-import type { Setup, SetupType } from "@/types";
+import type { SetupType } from "@/types";
 
 export default function Discover() {
-  const [selectedSetup, setSelectedSetup] = useState<Setup | null>(null);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -160,10 +158,7 @@ export default function Discover() {
               >
                 {setups.map((setup) => (
                   <motion.div key={setup.id} variants={staggerItem}>
-                    <SetupCard
-                      setup={setup}
-                      onViewDetail={setSelectedSetup}
-                    />
+                    <SetupCard setup={setup} />
                   </motion.div>
                 ))}
               </motion.div>
@@ -183,13 +178,6 @@ export default function Discover() {
         </div>
       </div>
 
-      {/* Setup Detail Drawer */}
-      {selectedSetup && (
-        <SetupDetail
-          setup={selectedSetup}
-          onClose={() => setSelectedSetup(null)}
-        />
-      )}
     </div>
   );
 }
