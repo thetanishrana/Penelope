@@ -144,6 +144,7 @@ AUTHENTICATION_BACKENDS = [
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
 DATA_PROVIDER = env("DATA_PROVIDER", default="yfinance")
 POLYGON_API_KEY = env("POLYGON_API_KEY", default="")
+MASSIVE_API_KEY = env("MASSIVE_API_KEY", default=env("POLYGON_API_KEY", default=""))
 
 SITE_ID = 1
 

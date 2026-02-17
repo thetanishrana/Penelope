@@ -11,6 +11,7 @@ const SETUP_TYPES: { value: SetupType; label: string }[] = [
   { value: "BULLISH_ENGULFING", label: "Bullish Engulfing" },
   { value: "BEARISH_ENGULFING", label: "Bearish Engulfing" },
   { value: "BREAKDOWN", label: "Breakdown" },
+  { value: "EPISODIC_PIVOT", label: "Episodic Pivot" },
 ];
 
 const SECTORS = [

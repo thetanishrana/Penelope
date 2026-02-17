@@ -12,6 +12,7 @@ class SetupType(models.TextChoices):
     BULLISH_ENGULFING = "BULLISH_ENGULFING", "Bullish Engulfing"
     BEARISH_ENGULFING = "BEARISH_ENGULFING", "Bearish Engulfing"
     BREAKDOWN = "BREAKDOWN", "Breakdown"
+    EPISODIC_PIVOT = "EPISODIC_PIVOT", "Episodic Pivot"
 
 
 class Setup(models.Model):

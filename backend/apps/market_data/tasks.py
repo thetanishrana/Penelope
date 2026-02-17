@@ -168,6 +168,51 @@ def _build_indicator_chord_chunks() -> list[list[int]]:
 
 
 # ------------------------------------------------------------------
+# Open refresh (morning, bars + indicators only)
+# ------------------------------------------------------------------
+
+
+@shared_task(
+    name="apps.market_data.tasks.trigger_open_refresh",
+    bind=True,
+    max_retries=0,
+    acks_late=True,
+    ignore_result=True,
+)
+def trigger_open_refresh(self, target_date_str: Optional[str] = None) -> None:
+    """
+    Morning refresh: ingest bars + compute indicators (no setup discovery).
+
+    Dispatches either yfinance or Massive ingestion based on DATA_PROVIDER.
+    """
+    from django.conf import settings
+
+    target_date: Optional[date] = None
+    if target_date_str:
+        try:
+            target_date = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            logger.error("Invalid date string '%s' -- falling back to today.", target_date_str)
+
+    provider = getattr(settings, "DATA_PROVIDER", "yfinance").lower()
+
+    if provider in ("polygon", "massive"):
+        from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+        service = PolygonGroupedDailyService()
+        result = service.ingest(target_date=target_date, refresh_type="OPEN")
+    else:
+        from apps.market_data.services.ingestion import DataIngestionService
+
+        service = DataIngestionService()
+        result = service.ingest_daily_bars(target_date=target_date)
+
+    logger.info("Open refresh ingestion complete: %s", result)
+
+    _fan_out_indicator_tasks()
+
+
+# ------------------------------------------------------------------
 # Pipeline orchestration
 # ------------------------------------------------------------------
 
@@ -187,7 +232,7 @@ def trigger_daily_pipeline(self, target_date_str: Optional[str] = None) -> None:
     Replaces three independent beat entries with a single chained
     pipeline so downstream tasks never run on stale data.
     """
-    from apps.market_data.services.ingestion import DataIngestionService
+    from django.conf import settings
 
     target_date: Optional[date] = None
     if target_date_str:
@@ -196,9 +241,19 @@ def trigger_daily_pipeline(self, target_date_str: Optional[str] = None) -> None:
         except ValueError:
             logger.error("Invalid date string '%s' -- falling back to today.", target_date_str)
 
-    # Ingest OHLCV bars synchronously within this task.
-    service = DataIngestionService()
-    result = service.ingest_daily_bars(target_date=target_date)
+    provider = getattr(settings, "DATA_PROVIDER", "yfinance").lower()
+
+    if provider in ("polygon", "massive"):
+        from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+        service = PolygonGroupedDailyService()
+        result = service.ingest(target_date=target_date, refresh_type="CLOSE")
+    else:
+        from apps.market_data.services.ingestion import DataIngestionService
+
+        service = DataIngestionService()
+        result = service.ingest_daily_bars(target_date=target_date)
+
     logger.info("Ingestion complete: %s", result)
 
     # Build indicator batch tasks and chain downstream work.

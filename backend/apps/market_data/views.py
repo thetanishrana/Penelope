@@ -52,6 +52,7 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         "sector": ["exact"],
         "exchange": ["exact"],
         "is_active": ["exact"],
+        "is_sp500": ["exact"],
     }
     search_fields = ["ticker", "name"]
     ordering_fields = ["ticker", "name", "market_cap", "sector"]
