@@ -3,6 +3,7 @@ import { format, parseISO, isToday, isTomorrow, addDays, isSameDay } from "date-
 import { Calendar, Megaphone, BarChart3, FileText, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { staggerContainer, staggerItem } from "@/components/motion";
+import { EmptyState } from "@/components/ui";
 import type { Catalyst } from "@/types";
 
 interface CatalystCalendarProps {
@@ -89,9 +90,12 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
             Upcoming Catalysts
           </h3>
         </div>
-        <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
-          No upcoming catalysts in the next 5 days.
-        </p>
+        <EmptyState
+          compact
+          icon={Calendar}
+          title="No upcoming catalysts"
+          description="Nothing scheduled in the next 5 days."
+        />
       </div>
     );
   }
