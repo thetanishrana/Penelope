@@ -11,7 +11,6 @@ import type { Setup } from "@/types";
 
 interface SetupCardProps {
   setup: Setup;
-  onViewDetail: (setup: Setup) => void;
 }
 
 function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
@@ -44,7 +43,7 @@ function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
   );
 }
 
-export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
+export default function SetupCard({ setup }: SetupCardProps) {
   const navigate = useNavigate();
   function handlePlanTrade(e: React.MouseEvent) {
     e.stopPropagation();
@@ -53,7 +52,7 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
 
   return (
     <motion.div
-      onClick={() => onViewDetail(setup)}
+      onClick={() => navigate({ to: "/discover/$setupId", params: { setupId: String(setup.id) } })}
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className="group cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 transition-colors hover:border-accent/30 hover:border-[var(--border-secondary)]"
