@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+
 import {
   ArrowLeft,
   ArrowRight,
@@ -15,7 +15,7 @@ import IndicatorPanel from "@/components/charts/IndicatorPanel";
 import { useSetup, useSetupChartData } from "@/api/endpoints";
 import { extractEmaData, extractRsiData } from "@/lib/chartData";
 import WatchlistPicker from "@/components/WatchlistPicker";
-import { pageVariants } from "@/components/motion";
+
 import { SETUP_TYPE_LABELS, SETUP_TYPE_COLORS } from "@/lib/constants";
 import { Route } from "@/routes/_authenticated/discover/$setupId";
 
@@ -118,13 +118,7 @@ export default function SetupDetailPage() {
     : 0;
 
   return (
-    <motion.div
-      variants={pageVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      className="space-y-6"
-    >
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
@@ -347,6 +341,6 @@ export default function SetupDetailPage() {
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

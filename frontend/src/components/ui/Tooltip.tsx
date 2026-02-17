@@ -6,6 +6,7 @@ export interface TooltipProps {
   side?: "top" | "bottom" | "left" | "right";
   interactive?: boolean;
   trigger?: "hover" | "click";
+  className?: string;
   children: ReactNode;
 }
 
@@ -21,10 +22,11 @@ export default function Tooltip({
   side = "top",
   interactive = false,
   trigger = "hover",
+  className,
   children,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   const isStringContent = typeof content === "string";
 
   // Close on outside click for click-triggered tooltips
@@ -42,15 +44,15 @@ export default function Tooltip({
   const isClick = trigger === "click";
 
   return (
-    <div
+    <span
       ref={ref}
-      className="relative inline-flex"
+      className={cn("relative inline-flex", className)}
       {...(!isClick && {
         onMouseEnter: () => setOpen(true),
         onMouseLeave: () => setOpen(false),
       })}
     >
-      <div
+      <span
         {...(isClick && {
           onClick: (e: React.MouseEvent) => {
             e.stopPropagation();
@@ -59,7 +61,7 @@ export default function Tooltip({
         })}
       >
         {children}
-      </div>
+      </span>
       {open && (
         <div
           className={cn(
@@ -75,6 +77,6 @@ export default function Tooltip({
           {content}
         </div>
       )}
-    </div>
+    </span>
   );
 }
