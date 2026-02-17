@@ -1,5 +1,5 @@
-import { LayoutDashboard, AlertTriangle } from "lucide-react";
-import { format } from "date-fns";
+import { LayoutDashboard, AlertTriangle, Clock } from "lucide-react";
+import { format, formatDistanceToNowStrict } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useBriefing, useMarketIndices } from "@/api/endpoints";
@@ -55,6 +55,7 @@ export default function DailyBriefing() {
     data: briefing,
     isLoading: briefingLoading,
     error: briefingError,
+    dataUpdatedAt,
   } = useBriefing();
 
   const { data: marketIndices, isLoading: indicesLoading } = useMarketIndices();
@@ -64,6 +65,8 @@ export default function DailyBriefing() {
   // Critical alerts (high-priority action items)
   const criticalAlerts =
     briefing?.action_items?.filter((item) => item.priority === "high") ?? [];
+
+  const hasPositions = (briefing?.portfolio_status?.open_positions ?? 0) > 0;
 
   if (briefingError) {
     return (
@@ -86,6 +89,44 @@ export default function DailyBriefing() {
     );
   }
 
+  // Build header action: show P&L when positions exist, timestamp otherwise
+  const headerAction = (() => {
+    if (isLoading) return undefined;
+
+    if (hasPositions && briefing?.portfolio_status) {
+      return (
+        <div className="hidden text-right sm:block">
+          <p className="text-sm text-[var(--text-secondary)]">Daily P&L</p>
+          <p
+            className={cn(
+              "text-xl font-bold font-data",
+              (briefing.portfolio_status.daily_pnl ?? 0) >= 0
+                ? "text-emerald-500"
+                : "text-rose-500",
+            )}
+          >
+            {formatCurrency(briefing.portfolio_status.daily_pnl)}{" "}
+            <span className="text-sm font-data">
+              ({formatPercent(briefing.portfolio_status.daily_pnl_percent)})
+            </span>
+          </p>
+        </div>
+      );
+    }
+
+    // No positions — show last-updated timestamp
+    if (dataUpdatedAt) {
+      return (
+        <div className="hidden items-center gap-1.5 text-xs text-[var(--text-tertiary)] sm:flex">
+          <Clock className="h-3.5 w-3.5" />
+          <span>Updated {formatDistanceToNowStrict(new Date(dataUpdatedAt), { addSuffix: true })}</span>
+        </div>
+      );
+    }
+
+    return undefined;
+  })();
+
   return (
     <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-4">
       {/* Page Header */}
@@ -94,31 +135,22 @@ export default function DailyBriefing() {
           icon={<LayoutDashboard className="h-8 w-8" />}
           title="Daily Briefing"
           subtitle={format(new Date(), "EEEE, MMMM d, yyyy")}
-          action={
-            briefing?.portfolio_status ? (
-              <div className="hidden text-right sm:block">
-                <p className="text-sm text-[var(--text-secondary)]">Daily P&L</p>
-                <p
-                  className={cn(
-                    "text-xl font-bold font-data",
-                    (briefing.portfolio_status.daily_pnl ?? 0) >= 0
-                      ? "text-emerald-500"
-                      : "text-rose-500",
-                  )}
-                >
-                  {formatCurrency(briefing.portfolio_status.daily_pnl)}{" "}
-                  <span className="text-sm font-data">
-                    ({formatPercent(briefing.portfolio_status.daily_pnl_percent)})
-                  </span>
-                </p>
-              </div>
-            ) : undefined
-          }
+          action={headerAction}
         />
       </motion.div>
 
+      {/* Last Updated (mobile — shown below header) */}
+      {!isLoading && dataUpdatedAt && hasPositions && (
+        <motion.div variants={staggerItem}>
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
+            <Clock className="h-3.5 w-3.5" />
+            <span>Updated {formatDistanceToNowStrict(new Date(dataUpdatedAt), { addSuffix: true })}</span>
+          </div>
+        </motion.div>
+      )}
+
       {/* Getting Started Hero */}
-      {!heroDismissed && !isLoading && (briefing?.portfolio_status?.open_positions ?? 0) === 0 && (
+      {!heroDismissed && !isLoading && !hasPositions && (
         <AnimatePresence>
           <motion.div variants={staggerItem}>
             <GettingStartedHero />
@@ -162,6 +194,8 @@ export default function DailyBriefing() {
           <MarketOverview
             indices={marketIndices ?? []}
             vix={briefing?.market_overview?.vix ?? 0}
+            marketBreadth={briefing?.market_overview?.market_breadth}
+            trendStatus={briefing?.market_overview?.trend_status}
           />
         )}
       </motion.div>
