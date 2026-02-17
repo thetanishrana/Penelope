@@ -1,5 +1,5 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { Link, useNavigate, useMatchRoute } from "@tanstack/react-router";
+import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
@@ -62,8 +62,11 @@ function SidebarLink({
   item: (typeof navSections)[number]["items"][number];
   collapsed: boolean;
 }) {
-  const matchRoute = useMatchRoute();
-  const isActive = !!matchRoute({ to: item.path, fuzzy: item.path !== "/" });
+  const { pathname } = useLocation();
+  const isActive =
+    item.path === "/"
+      ? pathname === "/"
+      : pathname === item.path || pathname.startsWith(item.path + "/");
 
   return (
     <Link

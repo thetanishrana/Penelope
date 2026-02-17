@@ -102,6 +102,16 @@ export interface WatchlistItem {
   alert_price_above: number | null;
   alert_price_below: number | null;
   added_at: string;
+  added_price: number | null;
+  latest_close: number | null;
+  latest_open: number | null;
+  latest_high: number | null;
+  latest_low: number | null;
+  latest_volume: number | null;
+  prev_close: number | null;
+  change_percent: number | null;
+  latest_bar_date: string | null;
+  performance_since_added: number | null;
 }
 
 export interface Catalyst {
