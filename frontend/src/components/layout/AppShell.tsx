@@ -154,21 +154,25 @@ export function AppShell({ children }: AppShellProps) {
         )}
       >
         {/* Logo / Brand */}
-        <div className="flex h-14 items-center justify-between px-4">
+        <div className={cn(
+          "flex h-14 items-center",
+          collapsed ? "px-2" : "justify-between px-4",
+        )}>
           {!collapsed && (
             <span className="text-lg font-bold tracking-tight">Penelope</span>
           )}
           <button
             onClick={() => setCollapsed(!collapsed)}
             className={cn(
-              "rounded-md p-1.5 transition-colors",
-              "hover:bg-[var(--sidebar-hover)]",
-              collapsed && "mx-auto",
+              "rounded-md transition-colors hover:bg-[var(--sidebar-hover)]",
+              collapsed
+                ? "flex w-full items-center justify-center px-2 py-2.5"
+                : "p-1.5",
             )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-5 w-5 shrink-0" />
             ) : (
               <ChevronLeft className="h-4 w-4" />
             )}
@@ -210,7 +214,7 @@ export function AppShell({ children }: AppShellProps) {
 
           {/* Tour button */}
           {collapsed ? (
-            <Tooltip content="Take a Tour" side="right">
+            <Tooltip content="Take a Tour" side="right" className="w-full">
               <button
                 onClick={startTour}
                 className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-[var(--sidebar-hover)]"
@@ -238,7 +242,7 @@ export function AppShell({ children }: AppShellProps) {
 
           {/* Theme toggle */}
           {collapsed ? (
-            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right">
+            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right" className="w-full">
               <button
                 onClick={toggleTheme}
                 className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
