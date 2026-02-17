@@ -7,9 +7,12 @@ import {
   Calendar,
   Eye,
   ArrowRight,
+  Bell,
+  CircleCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { staggerContainer, staggerItem } from "@/components/motion";
+import { EmptyState } from "@/components/ui";
 import type { ActionItem } from "@/types";
 
 interface ActionItemsProps {
@@ -155,12 +158,19 @@ export default function ActionItems({ items }: ActionItemsProps) {
   if (sorted.length === 0) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
-        <h3 className="mb-4 text-lg font-semibold text-[var(--text-primary)]">
-          Action Items
-        </h3>
-        <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
-          No action items at this time. You're all caught up.
-        </p>
+        <div className="mb-4 flex items-center gap-2">
+          <Bell className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Action Items
+          </h3>
+        </div>
+        <EmptyState
+          compact
+          icon={CircleCheck}
+          accent="emerald"
+          title="All caught up"
+          description="No action items right now. Check back after the next market scan."
+        />
       </div>
     );
   }
@@ -168,9 +178,12 @@ export default function ActionItems({ items }: ActionItemsProps) {
   return (
     <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-          Action Items
-        </h3>
+        <div className="flex items-center gap-2">
+          <Bell className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Action Items
+          </h3>
+        </div>
         <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
           {sorted.filter((i) => i.priority === "high").length} urgent
         </span>
