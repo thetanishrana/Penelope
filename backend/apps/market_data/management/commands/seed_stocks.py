@@ -107,7 +107,13 @@ class Command(BaseCommand):
         """
         url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
         try:
-            tables = pd.read_html(url)
+            import io
+            import urllib.request
+
+            req = urllib.request.Request(url, headers={"User-Agent": "Penelope/1.0"})
+            with urllib.request.urlopen(req) as resp:
+                html = resp.read().decode("utf-8")
+            tables = pd.read_html(io.StringIO(html))
         except Exception:
             logger.exception("Failed to scrape S&P 500 list from Wikipedia.")
             return []

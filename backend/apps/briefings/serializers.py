@@ -2,7 +2,7 @@
 Serializers for the briefings app.
 
 Provides serialization for Catalyst model objects and the pre-computed
-morning briefing payload.
+morning briefing payload with typed nested serializers.
 """
 
 from rest_framework import serializers
@@ -35,29 +35,89 @@ class CatalystSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+# --- Nested serializers for BriefingSerializer ---
+
+
+class IndexDataSerializer(serializers.Serializer):
+    current_price = serializers.FloatField(allow_null=True)
+    daily_change = serializers.FloatField(allow_null=True)
+    daily_change_percent = serializers.FloatField(allow_null=True)
+
+
+class MarketOverviewSerializer(serializers.Serializer):
+    indices = serializers.DictField(child=IndexDataSerializer(), required=False, default=dict)
+    sentiment = serializers.CharField(required=False, default="mixed")
+    vix = serializers.FloatField(required=False, default=0)
+
+
+class PortfolioStatusSerializer(serializers.Serializer):
+    total_value = serializers.FloatField()
+    daily_pnl = serializers.FloatField()
+    daily_pnl_percent = serializers.FloatField()
+    open_positions = serializers.IntegerField()
+    available_risk = serializers.FloatField()
+
+
+class ActionItemSerializer(serializers.Serializer):
+    type = serializers.CharField()
+    priority = serializers.CharField()
+    message = serializers.CharField()
+    ticker = serializers.CharField(allow_null=True, required=False)
+
+
+class BriefingStockSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    ticker = serializers.CharField()
+    name = serializers.CharField()
+    exchange = serializers.CharField(required=False, default="")
+    sector = serializers.CharField(required=False, default="")
+    industry = serializers.CharField(required=False, default="")
+    market_cap = serializers.FloatField(required=False, default=0)
+    is_active = serializers.BooleanField(required=False, default=True)
+
+
+class WatchlistAlertSerializer(serializers.Serializer):
+    stock = BriefingStockSerializer(required=False)
+    alert_type = serializers.CharField()
+    message = serializers.CharField()
+
+
+class BriefingCatalystSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    stock = BriefingStockSerializer(allow_null=True, required=False)
+    catalyst_type = serializers.CharField()
+    event_date = serializers.CharField()
+    description = serializers.CharField()
+
+
+class WeeklyPerformanceSerializer(serializers.Serializer):
+    trades_closed = serializers.IntegerField(required=False, default=0)
+    weekly_pnl = serializers.FloatField(required=False, default=0)
+    win_rate = serializers.FloatField(required=False, default=0)
+
+
 class BriefingSerializer(serializers.Serializer):
     """
     Serializer for the morning briefing payload.
 
     The briefing is pre-computed by the BriefingGeneratorService and stored
-    as a structured dict.  This serializer validates and formats the output.
+    as a structured dict.  This serializer validates and formats the output
+    using typed nested serializers.
     """
 
-    market_overview = serializers.DictField(required=False, default=dict)
-    portfolio_status = serializers.ListField(
-        child=serializers.DictField(), required=False, default=list
-    )
+    market_overview = MarketOverviewSerializer(required=False, default=dict)
+    portfolio_status = PortfolioStatusSerializer(required=False)
     action_items = serializers.ListField(
-        child=serializers.DictField(), required=False, default=list
+        child=ActionItemSerializer(), required=False, default=list
     )
     top_setups = serializers.ListField(
         child=serializers.DictField(), required=False, default=list
     )
     watchlist_alerts = serializers.ListField(
-        child=serializers.DictField(), required=False, default=list
+        child=WatchlistAlertSerializer(), required=False, default=list
     )
     catalysts = serializers.ListField(
-        child=serializers.DictField(), required=False, default=list
+        child=BriefingCatalystSerializer(), required=False, default=list
     )
-    weekly_performance = serializers.DictField(required=False, default=dict)
+    weekly_performance = WeeklyPerformanceSerializer(required=False, default=dict)
     generated_at = serializers.DateTimeField(required=False)

@@ -157,19 +157,23 @@ class PolygonProvider(MarketDataProvider):
 
         bars: list[BarData] = []
         try:
-            resp = self.client.get_grouped_daily_aggs(
+            results = self.client.get_grouped_daily_aggs(
                 date=target_date.isoformat(),
                 locale="us",
                 market_type="stocks",
             )
 
-            results = getattr(resp, "results", None) or []
-            for result in results:
-                ticker = result.get("T", "")
+            # The massive client returns a plain list of GroupedDailyAgg
+            # objects with .ticker, .open, .close, etc. attributes.
+            if not isinstance(results, list):
+                results = getattr(results, "results", None) or []
+
+            for agg in results:
+                ticker = getattr(agg, "ticker", None) or getattr(agg, "T", "")
                 if not ticker:
                     continue
 
-                bar = self._grouped_result_to_bar(result, target_date)
+                bar = self._agg_to_bar(agg, ticker=ticker)
                 if bar is not None:
                     bars.append(bar)
 
@@ -206,18 +210,3 @@ class PolygonProvider(MarketDataProvider):
         except (InvalidOperation, ValueError, TypeError, AttributeError):
             return None
 
-    @staticmethod
-    def _grouped_result_to_bar(result: dict, target_date: date) -> Optional[BarData]:
-        """Convert a grouped daily result dict to a BarData."""
-        try:
-            return BarData(
-                date=target_date,
-                open=Decimal(str(result["o"])).quantize(Decimal("0.0001")),
-                high=Decimal(str(result["h"])).quantize(Decimal("0.0001")),
-                low=Decimal(str(result["l"])).quantize(Decimal("0.0001")),
-                close=Decimal(str(result["c"])).quantize(Decimal("0.0001")),
-                volume=int(result["v"]),
-                ticker=result["T"],
-            )
-        except (InvalidOperation, ValueError, TypeError, KeyError):
-            return None

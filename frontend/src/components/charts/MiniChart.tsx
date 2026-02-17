@@ -62,6 +62,7 @@ export default function MiniChart({
         textColor: "#71717a",
         fontFamily: CHART_FONT,
         fontSize: 9,
+        attributionLogo: false,
       },
       grid: {
         vertLines: { visible: false },
