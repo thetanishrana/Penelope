@@ -56,9 +56,9 @@ export default function Discover() {
   }
 
   return (
-    <div className="space-y-4">
+    <div>
       {/* Page Header */}
-      <div className="flex items-center justify-between">
+      <div className="sticky top-0 z-10 -mx-6 bg-[var(--bg-primary)] px-6 pb-4 flex items-center justify-between">
         <PageHeader
           icon={<Search className="h-8 w-8" />}
           title="Discover Setups"
@@ -78,9 +78,11 @@ export default function Discover() {
       {/* Main Layout: Sidebar + Grid */}
       <div className="flex gap-3">
         {/* Sidebar - Desktop */}
-        <aside className="hidden w-[250px] shrink-0 space-y-4 lg:block">
-          <SetupFilters />
-          <SectorHeatmap />
+        <aside className="hidden w-[250px] shrink-0 lg:block">
+          <div className="sticky top-14 space-y-4 max-h-[calc(100vh-5rem)] overflow-y-auto">
+            <SetupFilters />
+            <SectorHeatmap />
+          </div>
         </aside>
 
         {/* Mobile Filters Drawer */}
