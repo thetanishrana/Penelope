@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Trash2, Bell } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency, formatCompactNumber, formatPercent } from "@/lib/utils";
 import { useRemoveWatchlistItem, useUpdateWatchlistItem } from "@/api/endpoints";
 import { Button, Input, Modal } from "@/components/ui";
 import { useToastStore } from "@/stores/toastStore";
@@ -18,6 +18,7 @@ export default function WatchlistItemRow({
   watchlistId,
   view,
 }: WatchlistItemRowProps) {
+  const navigate = useNavigate();
   const removeItem = useRemoveWatchlistItem();
   const updateItem = useUpdateWatchlistItem();
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false);
@@ -28,6 +29,13 @@ export default function WatchlistItemRow({
   const [alertBelow, setAlertBelow] = useState(
     item.alert_price_below?.toString() ?? "",
   );
+
+  function handleNavigate() {
+    navigate({
+      to: "/watchlists/$watchlistId/$ticker",
+      params: { watchlistId: String(watchlistId), ticker: item.stock.ticker },
+    });
+  }
 
   function handleRemove() {
     removeItem.mutate(
@@ -65,26 +73,49 @@ export default function WatchlistItemRow({
   }
 
   const hasAlerts = item.alert_price_above !== null || item.alert_price_below !== null;
+  const changeColor =
+    item.change_percent !== null
+      ? item.change_percent > 0
+        ? "text-emerald-500"
+        : item.change_percent < 0
+          ? "text-rose-500"
+          : "text-[var(--text-secondary)]"
+      : "text-[var(--text-secondary)]";
 
   if (view === "card") {
     return (
       <>
-        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3">
+        <div
+          onClick={handleNavigate}
+          className="cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 transition-colors hover:bg-[var(--bg-tertiary)]"
+        >
           <div className="mb-2 flex items-center justify-between">
-            <div>
-              <Link
-                to="/stocks/$ticker" params={{ ticker: item.stock.ticker }}
-                className="text-lg font-bold text-[var(--text-primary)] hover:text-accent transition-colors"
-              >
-                {item.stock.ticker}
-              </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-lg font-bold text-[var(--text-primary)]">
+                  {item.stock.ticker}
+                </span>
+                {item.latest_close !== null && (
+                  <span className="font-data text-sm font-medium text-[var(--text-primary)]">
+                    {formatCurrency(item.latest_close)}
+                  </span>
+                )}
+                {item.change_percent !== null && (
+                  <span className={cn("font-data text-xs font-semibold", changeColor)}>
+                    {formatPercent(item.change_percent)}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-[var(--text-secondary)] line-clamp-1">
                 {item.stock.name}
               </p>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
               <button
-                onClick={() => setShowAlertModal(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowAlertModal(true);
+                }}
                 title="Edit alerts"
                 className={cn(
                   "rounded-md p-1.5 transition-colors hover:bg-[var(--bg-tertiary)]",
@@ -94,7 +125,10 @@ export default function WatchlistItemRow({
                 <Bell className="h-4 w-4" />
               </button>
               <button
-                onClick={() => setShowRemoveConfirm(true)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowRemoveConfirm(true);
+                }}
                 title="Remove"
                 className="rounded-md p-1.5 text-rose-500 transition-colors hover:bg-rose-500/10"
               >
@@ -110,15 +144,17 @@ export default function WatchlistItemRow({
               </p>
             </div>
             <div>
-              <p className="text-[var(--text-secondary)]">Alert Above</p>
+              <p className="text-[var(--text-secondary)]">Volume</p>
               <p className="font-data font-medium text-[var(--text-primary)]">
-                {item.alert_price_above ? formatCurrency(item.alert_price_above) : "--"}
+                {item.latest_volume ? formatCompactNumber(item.latest_volume) : "--"}
               </p>
             </div>
             <div>
-              <p className="text-[var(--text-secondary)]">Alert Below</p>
+              <p className="text-[var(--text-secondary)]">Alerts</p>
               <p className="font-data font-medium text-[var(--text-primary)]">
-                {item.alert_price_below ? formatCurrency(item.alert_price_below) : "--"}
+                {hasAlerts ? (
+                  <span className="text-amber-500">Active</span>
+                ) : "--"}
               </p>
             </div>
           </div>
@@ -185,31 +221,41 @@ export default function WatchlistItemRow({
   // Table row view
   return (
     <>
-      <tr className="border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] last:border-0">
+      <tr
+        onClick={handleNavigate}
+        className="cursor-pointer border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] last:border-0"
+      >
         <td className="px-4 py-3 font-semibold text-[var(--text-primary)]">
-          <Link
-            to="/stocks/$ticker" params={{ ticker: item.stock.ticker }}
-            className="hover:text-accent transition-colors"
-          >
-            {item.stock.ticker}
-          </Link>
+          {item.stock.ticker}
         </td>
         <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">
           {item.stock.name}
         </td>
-        <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">
-          {item.stock.sector || "--"}
-        </td>
         <td className="font-data px-4 py-3 text-sm text-[var(--text-primary)]">
-          {item.alert_price_above ? formatCurrency(item.alert_price_above) : "--"}
+          {item.latest_close !== null ? formatCurrency(item.latest_close) : "--"}
         </td>
-        <td className="font-data px-4 py-3 text-sm text-[var(--text-primary)]">
-          {item.alert_price_below ? formatCurrency(item.alert_price_below) : "--"}
+        <td className={cn("font-data px-4 py-3 text-sm font-medium", changeColor)}>
+          {item.change_percent !== null ? formatPercent(item.change_percent) : "--"}
+        </td>
+        <td className="font-data px-4 py-3 text-sm text-[var(--text-secondary)]">
+          {item.latest_volume ? formatCompactNumber(item.latest_volume) : "--"}
+        </td>
+        <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+          {hasAlerts ? (
+            <span className="text-amber-500">
+              {item.alert_price_above !== null && `Above ${formatCurrency(item.alert_price_above)}`}
+              {item.alert_price_above !== null && item.alert_price_below !== null && " · "}
+              {item.alert_price_below !== null && `Below ${formatCurrency(item.alert_price_below)}`}
+            </span>
+          ) : "--"}
         </td>
         <td className="px-4 py-3">
           <div className="flex items-center gap-1">
             <button
-              onClick={() => setShowAlertModal(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowAlertModal(true);
+              }}
               title="Edit alerts"
               className={cn(
                 "rounded-md p-1.5 transition-colors hover:bg-[var(--bg-tertiary)]",
@@ -219,7 +265,10 @@ export default function WatchlistItemRow({
               <Bell className="h-4 w-4" />
             </button>
             <button
-              onClick={() => setShowRemoveConfirm(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowRemoveConfirm(true);
+              }}
               title="Remove"
               className="rounded-md p-1.5 text-rose-500 transition-colors hover:bg-rose-500/10"
             >
