@@ -36,9 +36,13 @@ export default function Discover() {
     page,
   };
 
-  // Reset to page 1 whenever any filter value changes
+  const scrollToTop = () =>
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+
+  // Reset to page 1 and scroll up whenever any filter value changes
   useEffect(() => {
     setPage(1);
+    scrollToTop();
   }, [setupType, sector, minConfidence, priceRange, marketCapRange, scanDate]);
 
   const { data, isLoading, error } = useSetups(filters);
@@ -51,8 +55,7 @@ export default function Discover() {
 
   function handlePageChange(newPage: number) {
     setPage(newPage);
-    // Scroll to top
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   }
 
   return (

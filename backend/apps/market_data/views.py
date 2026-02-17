@@ -92,11 +92,15 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        bars = DailyBar.objects.filter(
-            stock=stock,
-            time__gte=start_date,
-            time__lte=end_date,
-        ).order_by("time")
+        bars = (
+            DailyBar.objects.filter(
+                stock=stock,
+                time__gte=start_date,
+                time__lte=end_date,
+            )
+            .select_related("stock")
+            .order_by("time")
+        )
 
         serializer = DailyBarSerializer(bars, many=True)
         return Response(serializer.data)

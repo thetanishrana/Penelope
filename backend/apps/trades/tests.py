@@ -13,12 +13,14 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.market_data.factories import (
+    DailyBarFactory,
     SetupFactory,
     StockFactory,
     TradePlanFactory,
     UserFactory,
 )
 from apps.trades.models import TradePlan, TradeStatus
+from apps.trades.services.analytics import PortfolioAnalyticsService
 from apps.trades.services.plan_generator import PlanGeneratorService
 from apps.trades.services.position_sizing import PositionSizingService
 from apps.trades.services.risk_manager import RiskManagerService
@@ -572,3 +574,292 @@ class TestRiskManagerEdgeCases:
         result = RiskManagerService.get_risk_summary(user)
         assert "total_pnl" in result
         assert "total_active_positions" in result
+
+    @pytest.mark.django_db
+    def test_risk_summary_skips_stock_with_no_bar_data(self, user):
+        """Stocks with no DailyBar data should be skipped in PnL calculation."""
+        stock = StockFactory(ticker="NOBAR")
+        TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            actual_entry_price=Decimal("50.0000"),
+            entry_price=Decimal("50.0000"),
+            shares=100,
+            risk_amount=Decimal("200.00"),
+            setup=None,
+        )
+        result = RiskManagerService.get_risk_summary(user)
+        assert result["total_active_positions"] == 1
+        assert result["total_pnl"] == Decimal("0.00")
+
+    @pytest.mark.django_db
+    def test_risk_summary_with_bar_data(self, user):
+        """Risk summary computes PnL from latest bar close vs entry."""
+        stock = StockFactory(ticker="HASBAR")
+        DailyBarFactory(stock=stock, close=Decimal("55.0000"))
+        TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.ACTIVE,
+            actual_entry_price=Decimal("50.0000"),
+            entry_price=Decimal("50.0000"),
+            shares=100,
+            risk_amount=Decimal("200.00"),
+            setup=None,
+        )
+        result = RiskManagerService.get_risk_summary(user)
+        assert result["total_pnl"] == Decimal("500.00")
+
+
+# ---------------------------------------------------------------------------
+# TradePlanCreateSerializer -- Price Validation
+# ---------------------------------------------------------------------------
+
+
+class TestTradePlanCreateValidation:
+
+    @pytest.mark.django_db
+    def test_zero_entry_price_rejected(self, auth_client, user):
+        """Entry price of 0 should be rejected."""
+        StockFactory(ticker="ZP1")
+        response = auth_client.post(
+            "/api/v1/trade-plans/",
+            {
+                "stock_ticker": "ZP1",
+                "entry_price": "0.0000",
+                "stop_loss": "-1.0000",
+                "target_price": "5.0000",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_negative_entry_price_rejected(self, auth_client, user):
+        """Negative entry price should be rejected."""
+        StockFactory(ticker="NP1")
+        response = auth_client.post(
+            "/api/v1/trade-plans/",
+            {
+                "stock_ticker": "NP1",
+                "entry_price": "-50.0000",
+                "stop_loss": "-52.0000",
+                "target_price": "10.0000",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_zero_stop_loss_rejected(self, auth_client, user):
+        """Stop loss of 0 should be rejected."""
+        StockFactory(ticker="ZS1")
+        response = auth_client.post(
+            "/api/v1/trade-plans/",
+            {
+                "stock_ticker": "ZS1",
+                "entry_price": "50.0000",
+                "stop_loss": "0.0000",
+                "target_price": "54.0000",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_zero_target_price_rejected(self, auth_client, user):
+        """Target price of 0 should be rejected."""
+        StockFactory(ticker="ZT1")
+        response = auth_client.post(
+            "/api/v1/trade-plans/",
+            {
+                "stock_ticker": "ZT1",
+                "entry_price": "50.0000",
+                "stop_loss": "48.0000",
+                "target_price": "0.0000",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+
+# ---------------------------------------------------------------------------
+# PortfolioAnalyticsService
+# ---------------------------------------------------------------------------
+
+
+class TestPortfolioAnalyticsService:
+
+    @pytest.mark.django_db
+    def test_empty_trades_returns_defaults(self, user):
+        """No closed trades should return zero/empty analytics."""
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert result["total_trades"] == 0
+        assert result["total_pnl"] == 0
+        assert result["win_count"] == 0
+        assert result["loss_count"] == 0
+        assert result["win_rate"] == 0
+        assert result["avg_r_multiple"] is None
+        assert result["profit_factor"] is None
+        assert result["avg_holding_days"] is None
+        assert result["best_trade"] is None
+        assert result["worst_trade"] is None
+        assert result["performance_by_setup"] == {}
+        assert result["performance_by_sector"] == {}
+        assert result["equity_curve"] == []
+
+    @pytest.mark.django_db
+    def test_win_rate_calculation(self, user):
+        """Win rate with 2 wins and 1 loss should be 66.7%."""
+        for i in range(2):
+            TradePlanFactory(
+                user=user,
+                stock=StockFactory(ticker=f"W{i}"),
+                status=TradeStatus.CLOSED_WIN,
+                actual_pnl=Decimal("100.00"),
+                setup=None,
+            )
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="L0"),
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-50.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert result["total_trades"] == 3
+        assert result["win_count"] == 2
+        assert result["loss_count"] == 1
+        assert result["win_rate"] == 66.7
+
+    @pytest.mark.django_db
+    def test_profit_factor_with_zero_losses(self, user):
+        """Profit factor with zero gross losses should return None."""
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="PF1"),
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("500.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert result["profit_factor"] is None
+
+    @pytest.mark.django_db
+    def test_profit_factor_calculation(self, user):
+        """Profit factor = gross wins / abs(gross losses)."""
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="PF2"),
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("300.00"),
+            setup=None,
+        )
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="PF3"),
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-100.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert result["profit_factor"] == 3.0
+
+    @pytest.mark.django_db
+    def test_best_and_worst_trade(self, user):
+        """Best/worst trade should reflect highest/lowest PnL."""
+        stock_best = StockFactory(ticker="BEST")
+        stock_worst = StockFactory(ticker="WORST")
+        TradePlanFactory(
+            user=user, stock=stock_best,
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("500.00"),
+            setup=None,
+        )
+        TradePlanFactory(
+            user=user, stock=stock_worst,
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-200.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert result["best_trade"]["ticker"] == "BEST"
+        assert result["best_trade"]["pnl"] == 500.0
+        assert result["worst_trade"]["ticker"] == "WORST"
+        assert result["worst_trade"]["pnl"] == -200.0
+
+    @pytest.mark.django_db
+    def test_performance_by_sector(self, user):
+        """Sector performance groups trades by stock sector."""
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="TECH1", sector="Technology"),
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("100.00"),
+            setup=None,
+        )
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="HLTH1", sector="Healthcare"),
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-50.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert "Technology" in result["performance_by_sector"]
+        assert "Healthcare" in result["performance_by_sector"]
+        assert result["performance_by_sector"]["Technology"]["count"] == 1
+        assert result["performance_by_sector"]["Technology"]["wins"] == 1
+
+    @pytest.mark.django_db
+    def test_equity_curve(self, user):
+        """Equity curve should show cumulative PnL progression."""
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="EC1"),
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("100.00"),
+            setup=None,
+        )
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="EC2"),
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-30.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        assert len(result["equity_curve"]) >= 1
+        last_point = result["equity_curve"][-1]
+        assert last_point["cumulative_pnl"] == 70.0
+
+    @pytest.mark.django_db
+    def test_r_multiple_averaging(self, user):
+        """Average R-multiple from trades with known risk amounts."""
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="RM1"),
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("200.00"),
+            risk_amount=Decimal("100.00"),
+            setup=None,
+        )
+        TradePlanFactory(
+            user=user,
+            stock=StockFactory(ticker="RM2"),
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-100.00"),
+            risk_amount=Decimal("100.00"),
+            setup=None,
+        )
+
+        result = PortfolioAnalyticsService.get_analytics(user)
+        # R-multiples: 2.0 and -1.0, avg = 0.5
+        assert result["avg_r_multiple"] == 0.5

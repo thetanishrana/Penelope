@@ -121,6 +121,10 @@ class PriceAlert(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["user", "is_read"]),
+        ]
         verbose_name = "price alert"
         verbose_name_plural = "price alerts"
 

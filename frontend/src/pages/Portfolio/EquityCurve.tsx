@@ -31,6 +31,7 @@ export default function EquityCurve({ data }: EquityCurveProps) {
       layout: {
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
+        attributionLogo: false,
       },
       grid: {
         vertLines: { color: CHART_GRID },

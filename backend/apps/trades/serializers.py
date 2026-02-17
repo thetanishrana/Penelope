@@ -103,6 +103,13 @@ class TradePlanCreateSerializer(serializers.Serializer):
     notes = serializers.CharField(required=False, default="", allow_blank=True)
 
     def validate(self, attrs):
+        # Reject zero/negative prices
+        for field in ("entry_price", "stop_loss", "target_price"):
+            if attrs[field] <= 0:
+                raise serializers.ValidationError(
+                    {field: f"{field.replace('_', ' ').title()} must be positive."}
+                )
+
         # Resolve the stock
         stock_ticker = attrs.get("stock_ticker")
         stock_id = attrs.get("stock_id")

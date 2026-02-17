@@ -164,6 +164,7 @@ export default function PlanChartV2({
         background: { type: ColorType.Solid, color: CHART_BG },
         textColor: CHART_TEXT,
         fontFamily: CHART_FONT,
+        attributionLogo: false,
       },
       grid: {
         vertLines: { color: CHART_GRID },
