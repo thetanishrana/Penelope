@@ -127,7 +127,11 @@ class BriefingGeneratorService:
         cache_key = f"briefing:{user.id}:{today.isoformat()}"
 
         briefing_cache = caches["briefings"]
-        cached = briefing_cache.get(cache_key)
+        try:
+            cached = briefing_cache.get(cache_key)
+        except Exception:
+            logger.exception("Cache GET failed for key %s, generating fresh.", cache_key)
+            cached = None
         if cached is not None:
             logger.debug("Cache hit for briefing key %s.", cache_key)
             return cached

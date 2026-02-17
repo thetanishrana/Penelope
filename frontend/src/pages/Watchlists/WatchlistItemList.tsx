@@ -12,7 +12,7 @@ interface WatchlistItemListProps {
   isLoading: boolean;
 }
 
-type SortField = "ticker" | "sector";
+type SortField = "ticker" | "sector" | "latest_close" | "change_percent" | "latest_volume";
 type SortDir = "asc" | "desc";
 
 export default function WatchlistItemList({
@@ -28,7 +28,7 @@ export default function WatchlistItemList({
       setSortDir(sortDir === "asc" ? "desc" : "asc");
     } else {
       setSortField(field);
-      setSortDir("asc");
+      setSortDir(field === "ticker" || field === "sector" ? "asc" : "desc");
     }
   }
 
@@ -40,6 +40,15 @@ export default function WatchlistItemList({
         break;
       case "sector":
         cmp = (a.stock.sector || "").localeCompare(b.stock.sector || "");
+        break;
+      case "latest_close":
+        cmp = (a.latest_close ?? 0) - (b.latest_close ?? 0);
+        break;
+      case "change_percent":
+        cmp = (a.change_percent ?? 0) - (b.change_percent ?? 0);
+        break;
+      case "latest_volume":
+        cmp = (a.latest_volume ?? 0) - (b.latest_volume ?? 0);
         break;
     }
     return sortDir === "asc" ? cmp : -cmp;
@@ -66,11 +75,21 @@ export default function WatchlistItemList({
           No stocks in this watchlist
         </p>
         <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Use the search below to add stocks.
+          Search above to add stocks.
         </p>
       </div>
     );
   }
+
+  const columns: { field: SortField | null; label: string }[] = [
+    { field: "ticker", label: "Ticker" },
+    { field: null, label: "Name" },
+    { field: "latest_close", label: "Last Close" },
+    { field: "change_percent", label: "Change %" },
+    { field: "latest_volume", label: "Volume" },
+    { field: null, label: "Alerts" },
+    { field: null, label: "" },
+  ];
 
   return (
     <>
@@ -79,14 +98,7 @@ export default function WatchlistItemList({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--border-primary)]">
-              {[
-                { field: "ticker" as SortField, label: "Ticker" },
-                { field: null, label: "Name" },
-                { field: "sector" as SortField, label: "Sector" },
-                { field: null, label: "Alert Above" },
-                { field: null, label: "Alert Below" },
-                { field: null, label: "Actions" },
-              ].map((col, idx) => (
+              {columns.map((col, idx) => (
                 <th
                   key={idx}
                   className={cn(
