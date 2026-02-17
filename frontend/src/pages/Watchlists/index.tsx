@@ -11,7 +11,6 @@ import { useToastStore } from "@/stores/toastStore";
 import WatchlistSelector from "./WatchlistSelector";
 import WatchlistHeader from "./WatchlistHeader";
 import WatchlistItemList from "./WatchlistItemList";
-import AddStockSearch from "./AddStockSearch";
 
 export default function Watchlists() {
   const { data, isLoading, error } = useWatchlists();
@@ -218,6 +217,7 @@ export default function Watchlists() {
         <div className="space-y-4">
           <WatchlistHeader
             watchlist={selectedWatchlist}
+            watchlistId={selectedWatchlist.id}
             onRename={openRenameModal}
             onDelete={() => setShowDeleteModal(true)}
           />
@@ -227,8 +227,6 @@ export default function Watchlists() {
             watchlistId={selectedWatchlist.id}
             isLoading={false}
           />
-
-          <AddStockSearch watchlistId={selectedWatchlist.id} />
         </div>
       )}
 

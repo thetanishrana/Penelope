@@ -63,6 +63,13 @@ class WatchlistItem(models.Model):
         blank=True,
         help_text="Trigger an alert when price drops below this level.",
     )
+    added_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        help_text="Stock close price at the time this item was added.",
+    )
 
     added_at = models.DateTimeField(auto_now_add=True)
 
