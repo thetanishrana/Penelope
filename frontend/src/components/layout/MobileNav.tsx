@@ -1,4 +1,4 @@
-import { Link, useMatchRoute } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Search,
@@ -17,8 +17,8 @@ const navItems = [
 ] as const;
 
 function MobileNavItem({ item }: { item: (typeof navItems)[number] }) {
-  const matchRoute = useMatchRoute();
-  const isActive = !!matchRoute({ to: item.path, fuzzy: item.path !== "/" });
+  const { pathname } = useLocation();
+  const isActive = item.path === "/" ? pathname === "/" : pathname.startsWith(item.path);
 
   return (
     <Link

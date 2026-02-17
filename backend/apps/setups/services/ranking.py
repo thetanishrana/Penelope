@@ -27,6 +27,7 @@ from apps.setups.services.pattern_detectors.bearish_engulfing import BearishEngu
 from apps.setups.services.pattern_detectors.breakdown import BreakdownDetector
 from apps.setups.services.pattern_detectors.breakout import BreakoutDetector
 from apps.setups.services.pattern_detectors.bullish_engulfing import BullishEngulfingDetector
+from apps.setups.services.pattern_detectors.episodic_pivot import EpisodicPivotDetector
 from apps.setups.services.pattern_detectors.mean_reversion import MeanReversionDetector
 from apps.setups.services.pattern_detectors.pullback_ma import PullbackMADetector
 from apps.setups.services.prefilter import PreFilterService
@@ -48,6 +49,7 @@ DETECTOR_MAP: dict[str, BasePatternDetector] = {
     SetupType.BULLISH_ENGULFING: BullishEngulfingDetector(),
     SetupType.BEARISH_ENGULFING: BearishEngulfingDetector(),
     SetupType.BREAKDOWN: BreakdownDetector(),
+    SetupType.EPISODIC_PIVOT: EpisodicPivotDetector(),
 }
 
 # Column ordering expected by the pattern detectors.
