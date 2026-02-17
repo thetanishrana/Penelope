@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { Pagination, PageHeader, EmptyState } from "@/components/ui";
@@ -36,10 +36,18 @@ export default function Discover() {
     page,
   };
 
+  // Reset to page 1 whenever any filter value changes
+  useEffect(() => {
+    setPage(1);
+  }, [setupType, sector, minConfidence, priceRange, marketCapRange, scanDate]);
+
   const { data, isLoading, error } = useSetups(filters);
 
   const setups = data?.results ?? [];
   const totalCount = data?.count ?? 0;
+
+  // Force grid remount on filter change so Framer Motion re-runs stagger animation
+  const filterKey = JSON.stringify(filters);
 
   function handlePageChange(newPage: number) {
     setPage(newPage);
@@ -150,6 +158,7 @@ export default function Discover() {
           ) : (
             <>
               <motion.div
+                key={filterKey}
                 variants={staggerContainer}
                 initial="initial"
                 animate="animate"
