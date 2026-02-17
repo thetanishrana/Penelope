@@ -17,6 +17,27 @@ class WatchlistItemSerializer(serializers.ModelSerializer):
 
     stock = StockListSerializer(read_only=True)
 
+    # Annotated market data fields (set by the view's queryset)
+    latest_close = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_open = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_high = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_low = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_volume = serializers.IntegerField(read_only=True, default=None)
+    prev_close = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_bar_date = serializers.DateField(read_only=True, default=None)
+    change_percent = serializers.SerializerMethodField()
+    performance_since_added = serializers.SerializerMethodField()
+
     class Meta:
         model = WatchlistItem
         fields = [
@@ -25,8 +46,32 @@ class WatchlistItemSerializer(serializers.ModelSerializer):
             "alert_price_above",
             "alert_price_below",
             "added_at",
+            "added_price",
+            "latest_close",
+            "latest_open",
+            "latest_high",
+            "latest_low",
+            "latest_volume",
+            "prev_close",
+            "latest_bar_date",
+            "change_percent",
+            "performance_since_added",
         ]
         read_only_fields = fields
+
+    def get_change_percent(self, obj):
+        latest = getattr(obj, "latest_close", None)
+        prev = getattr(obj, "prev_close", None)
+        if latest is not None and prev is not None and prev != 0:
+            return round(float((latest - prev) / prev * 100), 2)
+        return None
+
+    def get_performance_since_added(self, obj):
+        latest = getattr(obj, "latest_close", None)
+        added = obj.added_price
+        if latest is not None and added is not None and added != 0:
+            return round(float((latest - added) / added * 100), 2)
+        return None
 
 
 class WatchlistSerializer(serializers.ModelSerializer):

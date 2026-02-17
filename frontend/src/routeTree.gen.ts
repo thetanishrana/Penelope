@@ -14,14 +14,15 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
-import { Route as AuthenticatedWatchlistsRouteImport } from './routes/_authenticated/watchlists'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedPortfolioRouteImport } from './routes/_authenticated/portfolio'
+import { Route as AuthenticatedWatchlistsIndexRouteImport } from './routes/_authenticated/watchlists/index'
 import { Route as AuthenticatedTradePlannerIndexRouteImport } from './routes/_authenticated/trade-planner/index'
 import { Route as AuthenticatedDiscoverIndexRouteImport } from './routes/_authenticated/discover/index'
 import { Route as AuthenticatedTradePlannerIdRouteImport } from './routes/_authenticated/trade-planner/$id'
 import { Route as AuthenticatedStocksTickerRouteImport } from './routes/_authenticated/stocks/$ticker'
 import { Route as AuthenticatedDiscoverSetupIdRouteImport } from './routes/_authenticated/discover/$setupId'
+import { Route as AuthenticatedWatchlistsWatchlistIdTickerRouteImport } from './routes/_authenticated/watchlists/$watchlistId.$ticker'
 
 const RegisterRoute = RegisterRouteImport.update({
   id: '/register',
@@ -47,11 +48,6 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedWatchlistsRoute = AuthenticatedWatchlistsRouteImport.update({
-  id: '/watchlists',
-  path: '/watchlists',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -62,6 +58,12 @@ const AuthenticatedPortfolioRoute = AuthenticatedPortfolioRouteImport.update({
   path: '/portfolio',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedWatchlistsIndexRoute =
+  AuthenticatedWatchlistsIndexRouteImport.update({
+    id: '/watchlists/',
+    path: '/watchlists/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTradePlannerIndexRoute =
   AuthenticatedTradePlannerIndexRouteImport.update({
     id: '/trade-planner/',
@@ -92,6 +94,12 @@ const AuthenticatedDiscoverSetupIdRoute =
     path: '/discover/$setupId',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedWatchlistsWatchlistIdTickerRoute =
+  AuthenticatedWatchlistsWatchlistIdTickerRouteImport.update({
+    id: '/watchlists/$watchlistId/$ticker',
+    path: '/watchlists/$watchlistId/$ticker',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -100,12 +108,13 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/watchlists': typeof AuthenticatedWatchlistsRoute
   '/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
   '/trade-planner/$id': typeof AuthenticatedTradePlannerIdRoute
   '/discover/': typeof AuthenticatedDiscoverIndexRoute
   '/trade-planner/': typeof AuthenticatedTradePlannerIndexRoute
+  '/watchlists/': typeof AuthenticatedWatchlistsIndexRoute
+  '/watchlists/$watchlistId/$ticker': typeof AuthenticatedWatchlistsWatchlistIdTickerRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
@@ -113,13 +122,14 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/profile': typeof AuthenticatedProfileRoute
-  '/watchlists': typeof AuthenticatedWatchlistsRoute
   '/': typeof AuthenticatedIndexRoute
   '/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
   '/trade-planner/$id': typeof AuthenticatedTradePlannerIdRoute
   '/discover': typeof AuthenticatedDiscoverIndexRoute
   '/trade-planner': typeof AuthenticatedTradePlannerIndexRoute
+  '/watchlists': typeof AuthenticatedWatchlistsIndexRoute
+  '/watchlists/$watchlistId/$ticker': typeof AuthenticatedWatchlistsWatchlistIdTickerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -129,13 +139,14 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/_authenticated/portfolio': typeof AuthenticatedPortfolioRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
-  '/_authenticated/watchlists': typeof AuthenticatedWatchlistsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/_authenticated/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
   '/_authenticated/trade-planner/$id': typeof AuthenticatedTradePlannerIdRoute
   '/_authenticated/discover/': typeof AuthenticatedDiscoverIndexRoute
   '/_authenticated/trade-planner/': typeof AuthenticatedTradePlannerIndexRoute
+  '/_authenticated/watchlists/': typeof AuthenticatedWatchlistsIndexRoute
+  '/_authenticated/watchlists/$watchlistId/$ticker': typeof AuthenticatedWatchlistsWatchlistIdTickerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -146,12 +157,13 @@ export interface FileRouteTypes {
     | '/register'
     | '/portfolio'
     | '/profile'
-    | '/watchlists'
     | '/discover/$setupId'
     | '/stocks/$ticker'
     | '/trade-planner/$id'
     | '/discover/'
     | '/trade-planner/'
+    | '/watchlists/'
+    | '/watchlists/$watchlistId/$ticker'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
@@ -159,13 +171,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/portfolio'
     | '/profile'
-    | '/watchlists'
     | '/'
     | '/discover/$setupId'
     | '/stocks/$ticker'
     | '/trade-planner/$id'
     | '/discover'
     | '/trade-planner'
+    | '/watchlists'
+    | '/watchlists/$watchlistId/$ticker'
   id:
     | '__root__'
     | '/_authenticated'
@@ -174,13 +187,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/_authenticated/portfolio'
     | '/_authenticated/profile'
-    | '/_authenticated/watchlists'
     | '/_authenticated/'
     | '/_authenticated/discover/$setupId'
     | '/_authenticated/stocks/$ticker'
     | '/_authenticated/trade-planner/$id'
     | '/_authenticated/discover/'
     | '/_authenticated/trade-planner/'
+    | '/_authenticated/watchlists/'
+    | '/_authenticated/watchlists/$watchlistId/$ticker'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -227,13 +241,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/watchlists': {
-      id: '/_authenticated/watchlists'
-      path: '/watchlists'
-      fullPath: '/watchlists'
-      preLoaderRoute: typeof AuthenticatedWatchlistsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/profile': {
       id: '/_authenticated/profile'
       path: '/profile'
@@ -246,6 +253,13 @@ declare module '@tanstack/react-router' {
       path: '/portfolio'
       fullPath: '/portfolio'
       preLoaderRoute: typeof AuthenticatedPortfolioRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/watchlists/': {
+      id: '/_authenticated/watchlists/'
+      path: '/watchlists'
+      fullPath: '/watchlists/'
+      preLoaderRoute: typeof AuthenticatedWatchlistsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/trade-planner/': {
@@ -283,31 +297,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDiscoverSetupIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/watchlists/$watchlistId/$ticker': {
+      id: '/_authenticated/watchlists/$watchlistId/$ticker'
+      path: '/watchlists/$watchlistId/$ticker'
+      fullPath: '/watchlists/$watchlistId/$ticker'
+      preLoaderRoute: typeof AuthenticatedWatchlistsWatchlistIdTickerRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
   }
 }
 
 interface AuthenticatedRouteChildren {
   AuthenticatedPortfolioRoute: typeof AuthenticatedPortfolioRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
-  AuthenticatedWatchlistsRoute: typeof AuthenticatedWatchlistsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedDiscoverSetupIdRoute: typeof AuthenticatedDiscoverSetupIdRoute
   AuthenticatedStocksTickerRoute: typeof AuthenticatedStocksTickerRoute
   AuthenticatedTradePlannerIdRoute: typeof AuthenticatedTradePlannerIdRoute
   AuthenticatedDiscoverIndexRoute: typeof AuthenticatedDiscoverIndexRoute
   AuthenticatedTradePlannerIndexRoute: typeof AuthenticatedTradePlannerIndexRoute
+  AuthenticatedWatchlistsIndexRoute: typeof AuthenticatedWatchlistsIndexRoute
+  AuthenticatedWatchlistsWatchlistIdTickerRoute: typeof AuthenticatedWatchlistsWatchlistIdTickerRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedPortfolioRoute: AuthenticatedPortfolioRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
-  AuthenticatedWatchlistsRoute: AuthenticatedWatchlistsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedDiscoverSetupIdRoute: AuthenticatedDiscoverSetupIdRoute,
   AuthenticatedStocksTickerRoute: AuthenticatedStocksTickerRoute,
   AuthenticatedTradePlannerIdRoute: AuthenticatedTradePlannerIdRoute,
   AuthenticatedDiscoverIndexRoute: AuthenticatedDiscoverIndexRoute,
   AuthenticatedTradePlannerIndexRoute: AuthenticatedTradePlannerIndexRoute,
+  AuthenticatedWatchlistsIndexRoute: AuthenticatedWatchlistsIndexRoute,
+  AuthenticatedWatchlistsWatchlistIdTickerRoute:
+    AuthenticatedWatchlistsWatchlistIdTickerRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

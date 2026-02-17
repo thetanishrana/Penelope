@@ -63,7 +63,10 @@ function SidebarLink({
   collapsed: boolean;
 }) {
   const { pathname } = useLocation();
-  const isActive = item.path === "/" ? pathname === "/" : pathname.startsWith(item.path);
+  const isActive =
+    item.path === "/"
+      ? pathname === "/"
+      : pathname === item.path || pathname.startsWith(item.path + "/");
 
   return (
     <Link
