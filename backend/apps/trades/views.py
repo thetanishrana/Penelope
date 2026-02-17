@@ -14,6 +14,7 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.market_data.models import Stock
 from apps.setups.models import Setup
 from apps.trades.models import TradePlan, TradeStatus
 from apps.trades.serializers import (
@@ -272,7 +273,7 @@ class TradePlanViewSet(viewsets.ModelViewSet):
                 entry_price=entry_price,
                 setup_type=setup_type,
             )
-        except Exception as exc:
+        except (Stock.DoesNotExist, ValueError) as exc:
             return Response(
                 {"error": {"code": "suggest_error", "message": str(exc)}},
                 status=status.HTTP_400_BAD_REQUEST,

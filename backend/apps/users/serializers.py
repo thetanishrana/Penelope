@@ -177,7 +177,8 @@ class GoogleLoginSerializer(serializers.Serializer):
                 google_requests.Request(),
                 client_id,
             )
-        except ValueError:
+        except ValueError as exc:
+            logger.warning("Google OAuth token verification failed: %s", exc)
             raise serializers.ValidationError(
                 "Invalid Google credential."
             )

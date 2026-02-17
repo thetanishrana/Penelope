@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { motion } from "framer-motion";
 import { Pagination, PageHeader, EmptyState } from "@/components/ui";
@@ -36,21 +36,32 @@ export default function Discover() {
     page,
   };
 
+  const scrollToTop = () =>
+    document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+
+  // Reset to page 1 and scroll up whenever any filter value changes
+  useEffect(() => {
+    setPage(1);
+    scrollToTop();
+  }, [setupType, sector, minConfidence, priceRange, marketCapRange, scanDate]);
+
   const { data, isLoading, error } = useSetups(filters);
 
   const setups = data?.results ?? [];
   const totalCount = data?.count ?? 0;
 
+  // Force grid remount on filter change so Framer Motion re-runs stagger animation
+  const filterKey = JSON.stringify(filters);
+
   function handlePageChange(newPage: number) {
     setPage(newPage);
-    // Scroll to top
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   }
 
   return (
-    <div className="space-y-4">
+    <div>
       {/* Page Header */}
-      <div className="flex items-center justify-between">
+      <div className="sticky top-0 z-10 -mx-6 bg-[var(--bg-primary)] px-6 pb-4 flex items-center justify-between">
         <PageHeader
           icon={<Search className="h-8 w-8" />}
           title="Discover Setups"
@@ -70,9 +81,11 @@ export default function Discover() {
       {/* Main Layout: Sidebar + Grid */}
       <div className="flex gap-3">
         {/* Sidebar - Desktop */}
-        <aside className="hidden w-[250px] shrink-0 space-y-4 lg:block">
-          <SetupFilters />
-          <SectorHeatmap />
+        <aside className="hidden w-[250px] shrink-0 lg:block">
+          <div className="sticky top-14 space-y-4 max-h-[calc(100vh-5rem)] overflow-y-auto">
+            <SetupFilters />
+            <SectorHeatmap />
+          </div>
         </aside>
 
         {/* Mobile Filters Drawer */}
@@ -150,6 +163,7 @@ export default function Discover() {
           ) : (
             <>
               <motion.div
+                key={filterKey}
                 variants={staggerContainer}
                 initial="initial"
                 animate="animate"
