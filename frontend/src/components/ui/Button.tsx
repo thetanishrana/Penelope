@@ -1,7 +1,10 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { tapScale } from "@/components/motion";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps
+  extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onAnimationStart" | "onDragStart" | "onDragEnd" | "onDrag"> {
   variant?: "primary" | "secondary" | "ghost" | "danger" | "outline";
   size?: "sm" | "md" | "lg";
   icon?: ReactNode;
@@ -45,10 +48,13 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
+    const isDisabled = disabled || loading;
+
     return (
-      <button
+      <motion.button
         ref={ref}
-        disabled={disabled || loading}
+        disabled={isDisabled}
+        whileTap={isDisabled ? undefined : tapScale}
         className={cn(
           "inline-flex items-center justify-center rounded-lg font-medium transition-colors",
           "focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-[var(--bg-primary)]",
@@ -67,7 +73,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         {children}
         {iconRight}
-      </button>
+      </motion.button>
     );
   },
 );

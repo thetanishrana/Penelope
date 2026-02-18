@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { AnimatePresence, motion } from "framer-motion";
 import { Save, Play, Search } from "lucide-react";
+import { dropdownVariants } from "@/components/motion";
 import { Button, Input, InfoTip } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
 import { useToastStore } from "@/stores/toastStore";
@@ -167,27 +169,35 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
               onFocus={() => setShowStockDropdown(true)}
               placeholder="Search ticker or name..."
             />
-            {showStockDropdown &&
-              stockResults?.results &&
-              stockResults.results.length > 0 && (
-                <div className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
-                  {stockResults.results.slice(0, 10).map((stock) => (
-                    <button
-                      key={stock.id}
-                      type="button"
-                      onClick={() => handleStockSelect(stock)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--bg-tertiary)]"
-                    >
-                      <span className="font-semibold text-[var(--text-primary)]">
-                        {stock.ticker}
-                      </span>
-                      <span className="truncate text-[var(--text-secondary)]">
-                        {stock.name}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+            <AnimatePresence>
+              {showStockDropdown &&
+                stockResults?.results &&
+                stockResults.results.length > 0 && (
+                  <motion.div
+                    variants={dropdownVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    className="absolute z-20 mt-1 max-h-48 w-full overflow-y-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]"
+                  >
+                    {stockResults.results.slice(0, 10).map((stock) => (
+                      <button
+                        key={stock.id}
+                        type="button"
+                        onClick={() => handleStockSelect(stock)}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--bg-tertiary)]"
+                      >
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {stock.ticker}
+                        </span>
+                        <span className="truncate text-[var(--text-secondary)]">
+                          {stock.name}
+                        </span>
+                      </button>
+                    ))}
+                  </motion.div>
+                )}
+            </AnimatePresence>
           </div>
         )}
 

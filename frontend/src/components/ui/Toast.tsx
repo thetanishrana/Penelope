@@ -45,7 +45,7 @@ export default function ToastItem({ type, message, onClose }: ToastItemProps) {
   return (
     <div
       className={cn(
-        "flex items-center gap-3 rounded-lg border px-4 py-3 shadow-lg animate-fade-in-up",
+        "flex items-center gap-3 rounded-lg border px-4 py-3 shadow-lg",
         "bg-[var(--bg-card)]",
         config.border,
       )}
