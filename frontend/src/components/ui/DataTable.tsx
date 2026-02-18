@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
-import { ArrowUpDown } from "lucide-react";
+import { motion } from "framer-motion";
+import { ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface Column<T> {
@@ -27,7 +28,7 @@ const alignStyles: Record<string, string> = {
 };
 
 export default function DataTable<T>(props: DataTableProps<T>) {
-  const { columns, data, sortField, onSort, loading, emptyState } = props;
+  const { columns, data, sortField, sortDir, onSort, loading, emptyState } = props;
   if (loading) {
     return (
       <div className="space-y-3">
@@ -74,7 +75,12 @@ export default function DataTable<T>(props: DataTableProps<T>) {
                 >
                   {col.header}
                   {col.sortable && col.key === sortField && (
-                    <ArrowUpDown className="h-3 w-3" />
+                    <motion.span
+                      animate={{ rotate: sortDir === "desc" ? 180 : 0 }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      <ChevronUp className="h-3 w-3" />
+                    </motion.span>
                   )}
                 </div>
               </th>
@@ -85,7 +91,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
           {data.map((row, idx) => (
             <tr
               key={idx}
-              className="border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] last:border-0"
+              className="border-b border-[var(--border-primary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:shadow-[inset_2px_0_0_var(--color-accent)] last:border-0"
             >
               {columns.map((col) => (
                 <td

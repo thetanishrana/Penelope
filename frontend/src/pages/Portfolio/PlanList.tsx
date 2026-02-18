@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { ArrowUpDown, Search } from "lucide-react";
+import { ChevronUp, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState, InfoTip } from "@/components/ui";
 import { staggerContainer, staggerItem } from "@/components/motion";
@@ -120,7 +120,12 @@ export default function PlanList({ plans, isLoading }: PlanListProps) {
                     {col.label}
                     {col.label === "R:R" && <InfoTip term="rr_ratio" />}
                     {col.field && col.field === sortField && (
-                      <ArrowUpDown className="h-3 w-3" />
+                      <motion.span
+                        animate={{ rotate: sortDir === "desc" ? 180 : 0 }}
+                        transition={{ duration: 0.2 }}
+                      >
+                        <ChevronUp className="h-3 w-3" />
+                      </motion.span>
                     )}
                   </div>
                 </th>

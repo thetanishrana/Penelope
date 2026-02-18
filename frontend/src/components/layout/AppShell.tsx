@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Tooltip } from "@/components/ui";
+import { dropdownVariants } from "@/components/motion";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -154,21 +155,25 @@ export function AppShell({ children }: AppShellProps) {
         )}
       >
         {/* Logo / Brand */}
-        <div className="flex h-14 items-center justify-between px-4">
+        <div className={cn(
+          "flex h-14 items-center",
+          collapsed ? "px-2" : "justify-between px-4",
+        )}>
           {!collapsed && (
             <span className="text-lg font-bold tracking-tight">Penelope</span>
           )}
           <button
             onClick={() => setCollapsed(!collapsed)}
             className={cn(
-              "rounded-md p-1.5 transition-colors",
-              "hover:bg-[var(--sidebar-hover)]",
-              collapsed && "mx-auto",
+              "rounded-md transition-colors hover:bg-[var(--sidebar-hover)]",
+              collapsed
+                ? "flex w-full items-center justify-center px-2 py-2.5"
+                : "p-1.5",
             )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-5 w-5 shrink-0" />
             ) : (
               <ChevronLeft className="h-4 w-4" />
             )}
@@ -210,7 +215,7 @@ export function AppShell({ children }: AppShellProps) {
 
           {/* Tour button */}
           {collapsed ? (
-            <Tooltip content="Take a Tour" side="right">
+            <Tooltip content="Take a Tour" side="right" className="w-full">
               <button
                 onClick={startTour}
                 className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-[var(--sidebar-hover)]"
@@ -238,7 +243,7 @@ export function AppShell({ children }: AppShellProps) {
 
           {/* Theme toggle */}
           {collapsed ? (
-            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right">
+            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right" className="w-full">
               <button
                 onClick={toggleTheme}
                 className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
@@ -277,42 +282,48 @@ export function AppShell({ children }: AppShellProps) {
               )}
             </button>
 
-            {userMenuOpen && (
-              <div
-                className={cn(
-                  "absolute bottom-full mb-1 rounded-lg border p-1",
-                  "border-[var(--border-secondary)] bg-[var(--bg-card)]",
-                  collapsed ? "left-full ml-2" : "left-0 w-full",
-                )}
-              >
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    navigate({ to: "/profile" });
-                  }}
+            <AnimatePresence>
+              {userMenuOpen && (
+                <motion.div
+                  variants={dropdownVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                    "text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]",
+                    "absolute bottom-full mb-1 rounded-lg border p-1",
+                    "border-[var(--border-secondary)] bg-[var(--bg-card)]",
+                    collapsed ? "left-full ml-2" : "left-0 w-full",
                   )}
                 >
-                  <User className="h-4 w-4" />
-                  Profile
-                </button>
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                    "text-market-red hover:bg-[var(--bg-tertiary)]",
-                  )}
-                >
-                  <LogOut className="h-4 w-4" />
-                  Logout
-                </button>
-              </div>
-            )}
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate({ to: "/profile" });
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                      "text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]",
+                    )}
+                  >
+                    <User className="h-4 w-4" />
+                    Profile
+                  </button>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                      "text-market-red hover:bg-[var(--bg-tertiary)]",
+                    )}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </aside>
@@ -328,19 +339,29 @@ export function AppShell({ children }: AppShellProps) {
               aria-label="Price alerts"
             >
               <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </span>
-              )}
+              <AnimatePresence>
+                {unreadCount > 0 && (
+                  <motion.span
+                    key={unreadCount}
+                    initial={{ scale: 0 }}
+                    animate={{ scale: 1 }}
+                    exit={{ scale: 0 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 20 }}
+                    className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
+                  >
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </button>
 
             <AnimatePresence>
               {alertsOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
+                  variants={dropdownVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
                   className="absolute right-0 top-full z-50 mt-1 w-80 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-xl"
                 >
                   <div className="flex items-center justify-between border-b border-[var(--border-primary)] px-4 py-3">

@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
-  ChevronUp,
   Save,
   Play,
   AlertTriangle,
@@ -13,7 +12,7 @@ import { useTradeFormStore } from "@/stores/tradeFormStore";
 import { useAuthStore } from "@/stores/authStore";
 import { useRiskSummary } from "@/api/endpoints";
 import { useTradePlanSave } from "@/hooks/useTradePlanSave";
-import { Button } from "@/components/ui";
+import { AnimatedNumber, Button } from "@/components/ui";
 import type { Setup } from "@/types";
 
 interface FloatingSummaryProps {
@@ -141,7 +140,12 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           <span className="font-data text-sm text-[var(--text-secondary)]">
             {shares} shr
           </span>
-          <ChevronUp className="ml-1 h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+          <motion.span
+            animate={{ rotate: 180 }}
+            transition={{ duration: 0.2 }}
+          >
+            <ChevronDown className="ml-1 h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+          </motion.span>
         </motion.button>
       )}
 
@@ -168,7 +172,13 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               onClick={() => setManualMinimize(true)}
               className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)]"
             >
-              <ChevronDown className="h-4 w-4" />
+              <motion.span
+                className="block"
+                animate={{ rotate: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <ChevronDown className="h-4 w-4" />
+              </motion.span>
             </button>
           </div>
 
@@ -232,19 +242,19 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               <div className="rounded-md bg-[var(--bg-tertiary)] px-2 py-1.5 text-center">
                 <div className="text-[10px] text-[var(--text-tertiary)]">Shares</div>
                 <div className="font-data text-xs font-semibold text-[var(--text-primary)]">
-                  {shares}
+                  <AnimatedNumber value={shares} format={(n) => String(Math.round(n))} />
                 </div>
               </div>
               <div className="rounded-md bg-[var(--bg-tertiary)] px-2 py-1.5 text-center">
                 <div className="text-[10px] text-[var(--text-tertiary)]">Risk</div>
                 <div className="font-data text-xs font-semibold text-rose-500">
-                  {formatCurrency(riskAmount)}
+                  <AnimatedNumber value={riskAmount} format={(n) => formatCurrency(n)} />
                 </div>
               </div>
               <div className="rounded-md bg-[var(--bg-tertiary)] px-2 py-1.5 text-center">
                 <div className="text-[10px] text-[var(--text-tertiary)]">R:R</div>
                 <div className={cn("font-data text-xs font-semibold", rrColor)}>
-                  {riskReward > 0 ? `${riskReward.toFixed(1)}:1` : "--"}
+                  <AnimatedNumber value={riskReward} format={(n) => n > 0 ? `${n.toFixed(1)}:1` : "--"} />
                 </div>
               </div>
               <div className="rounded-md bg-[var(--bg-tertiary)] px-2 py-1.5 text-center">
@@ -253,7 +263,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
                   "font-data text-xs font-semibold",
                   capitalPercent > 25 ? "text-rose-500" : capitalPercent > 15 ? "text-amber-500" : "text-[var(--text-primary)]",
                 )}>
-                  {capitalPercent.toFixed(0)}%
+                  <AnimatedNumber value={capitalPercent} format={(n) => `${n.toFixed(0)}%`} />
                 </div>
               </div>
             </div>
@@ -287,7 +297,13 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               >
                 <StickyNote className="h-3 w-3" />
                 Notes
-                {showNotes ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                <motion.span
+                  className="block"
+                  animate={{ rotate: showNotes ? 180 : 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <ChevronDown className="h-3 w-3" />
+                </motion.span>
               </button>
               <AnimatePresence>
                 {showNotes && (

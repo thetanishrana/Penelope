@@ -223,6 +223,7 @@ export default function PlanChartV2({
 
     return () => {
       resizeObserver.disconnect();
+      emaSeriesRefs.current.clear();
       if (chartRef.current) {
         chartRef.current.remove();
         chartRef.current = null;
@@ -264,7 +265,7 @@ export default function PlanChartV2({
     if (!chartRef.current) return;
 
     emaSeriesRefs.current.forEach((series) => {
-      chartRef.current?.removeSeries(series);
+      try { chartRef.current?.removeSeries(series); } catch { /* stale ref */ }
     });
     emaSeriesRefs.current.clear();
 

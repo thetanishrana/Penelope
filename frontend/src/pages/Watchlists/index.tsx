@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Eye, Plus } from "lucide-react";
 import {
   useWatchlists,
@@ -18,7 +18,7 @@ export default function Watchlists() {
   const updateWatchlist = useUpdateWatchlist();
   const deleteWatchlist = useDeleteWatchlist();
 
-  const watchlists = data?.results ?? [];
+  const watchlists = useMemo(() => data?.results ?? [], [data?.results]);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);

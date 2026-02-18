@@ -209,4 +209,3 @@ class PolygonProvider(MarketDataProvider):
             )
         except (InvalidOperation, ValueError, TypeError, AttributeError):
             return None
-
