@@ -1,4 +1,5 @@
 import { type ReactNode, useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export interface TooltipProps {
@@ -62,21 +63,26 @@ export default function Tooltip({
       >
         {children}
       </span>
-      {open && (
-        <div
-          className={cn(
-            "absolute z-50 rounded-lg px-3.5 py-2.5 text-xs",
-            "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)]",
-            "shadow-lg shadow-black/30",
-            "animate-in fade-in duration-150",
-            interactive || isClick ? "pointer-events-auto" : "pointer-events-none",
-            isStringContent ? "whitespace-nowrap" : "w-64",
-            sideStyles[side],
-          )}
-        >
-          {content}
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.15 }}
+            className={cn(
+              "absolute z-50 rounded-lg px-3.5 py-2.5 text-xs",
+              "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)]",
+              "shadow-lg shadow-black/30",
+              interactive || isClick ? "pointer-events-auto" : "pointer-events-none",
+              isStringContent ? "whitespace-nowrap" : "w-64",
+              sideStyles[side],
+            )}
+          >
+            {content}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </span>
   );
 }

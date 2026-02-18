@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import AnimatedNumber from "./AnimatedNumber";
 
 export interface StatCardProps {
   label: string;
@@ -8,6 +9,8 @@ export interface StatCardProps {
   iconBg?: string;
   iconColor?: string;
   valueColor?: string;
+  animatedValue?: number;
+  formatValue?: (n: number) => string;
 }
 
 export default function StatCard({
@@ -17,6 +20,8 @@ export default function StatCard({
   iconBg = "bg-[var(--bg-tertiary)]",
   iconColor,
   valueColor = "text-[var(--text-primary)]",
+  animatedValue,
+  formatValue,
 }: StatCardProps) {
   return (
     <div className="flex items-center gap-3">
@@ -33,7 +38,14 @@ export default function StatCard({
       <div>
         <p className="text-xs text-[var(--text-secondary)]">{label}</p>
         <p className={cn("font-data text-lg font-bold", valueColor)}>
-          {value}
+          {animatedValue !== undefined ? (
+            <AnimatedNumber
+              value={animatedValue}
+              format={formatValue}
+            />
+          ) : (
+            value
+          )}
         </p>
       </div>
     </div>

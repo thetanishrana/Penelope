@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ShieldCheck, Activity, Layers, AlertTriangle } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
+import { AnimatedNumber } from "@/components/ui";
 import { useRiskSummary } from "@/api/endpoints";
 import { useAuthStore } from "@/stores/authStore";
 
@@ -63,9 +64,9 @@ export default function RiskSummary() {
               Capital at Risk
             </p>
             <p className="font-data text-lg font-bold text-[var(--text-primary)]">
-              {formatCurrency(risk.total_risk)}
+              <AnimatedNumber value={risk.total_risk} format={(n) => formatCurrency(n)} />
               <span className="ml-1 text-sm font-normal text-[var(--text-secondary)]">
-                ({Number(riskPercent).toFixed(1)}%)
+                (<AnimatedNumber value={Number(riskPercent)} format={(n) => `${n.toFixed(1)}%`} />)
               </span>
             </p>
           </div>
@@ -81,7 +82,7 @@ export default function RiskSummary() {
               Active Positions
             </p>
             <p className="font-data text-lg font-bold text-[var(--text-primary)]">
-              {risk.total_active_positions}
+              <AnimatedNumber value={risk.total_active_positions} format={(n) => String(Math.round(n))} />
             </p>
           </div>
         </div>
@@ -96,7 +97,7 @@ export default function RiskSummary() {
               Risk Budget Left
             </p>
             <p className="font-data text-lg font-bold text-[var(--text-primary)]">
-              {formatCurrency(remainingRiskBudget)}
+              <AnimatedNumber value={remainingRiskBudget} format={(n) => formatCurrency(n)} />
             </p>
           </div>
         </div>
@@ -111,9 +112,11 @@ export default function RiskSummary() {
               <p className="text-xs text-[var(--text-secondary)]">
                 Portfolio Heat
               </p>
-              <span className={cn("font-data text-xs font-semibold", heatTextColor)}>
-                {heatPercent.toFixed(0)}%
-              </span>
+              <AnimatedNumber
+                value={heatPercent}
+                format={(n) => `${n.toFixed(0)}%`}
+                className={cn("font-data text-xs font-semibold", heatTextColor)}
+              />
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
               <motion.div

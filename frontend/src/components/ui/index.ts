@@ -1,3 +1,4 @@
+export { default as AnimatedNumber } from "./AnimatedNumber";
 export { default as Badge } from "./Badge";
 export { default as Button } from "./Button";
 export { default as Card } from "./Card";
@@ -15,6 +16,7 @@ export { default as StatCard } from "./StatCard";
 export { default as Tabs } from "./Tabs";
 export { default as Toast } from "./Toast";
 export { default as ToastProvider } from "./ToastProvider";
+export { default as TabContent } from "./TabContent";
 export { default as Tooltip } from "./Tooltip";
 export { default as InfoTip } from "./InfoTip";
 
