@@ -1,5 +1,7 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { errorVariants } from "@/components/motion";
 
 export interface InputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -41,6 +43,17 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     ref,
   ) => {
     const inputId = id || label?.toLowerCase().replace(/\s+/g, "-");
+    const prevErrorRef = useRef<string | undefined>(undefined);
+    const wrapperRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+      if (error && !prevErrorRef.current && wrapperRef.current) {
+        wrapperRef.current.classList.add("animate-shake");
+        const timer = setTimeout(() => wrapperRef.current?.classList.remove("animate-shake"), 400);
+        return () => clearTimeout(timer);
+      }
+      prevErrorRef.current = error;
+    }, [error]);
 
     return (
       <div>
@@ -52,7 +65,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             {label}
           </label>
         )}
-        <div className="relative">
+        <div ref={wrapperRef} className="relative">
           {icon && (
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]">
               {icon}
@@ -74,9 +87,19 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
             {...props}
           />
         </div>
-        {error && (
-          <p className="mt-1 text-xs text-rose-500">{error}</p>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.p
+              variants={errorVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="mt-1 overflow-hidden text-xs text-rose-500"
+            >
+              {error}
+            </motion.p>
+          )}
+        </AnimatePresence>
         {hint && !error && (
           <p className="mt-1 text-xs text-[var(--text-tertiary)]">{hint}</p>
         )}

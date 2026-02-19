@@ -1,4 +1,5 @@
 import { type ReactNode, useState, useRef, useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export interface TooltipProps {
@@ -6,6 +7,7 @@ export interface TooltipProps {
   side?: "top" | "bottom" | "left" | "right";
   interactive?: boolean;
   trigger?: "hover" | "click";
+  className?: string;
   children: ReactNode;
 }
 
@@ -21,10 +23,11 @@ export default function Tooltip({
   side = "top",
   interactive = false,
   trigger = "hover",
+  className,
   children,
 }: TooltipProps) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
   const isStringContent = typeof content === "string";
 
   // Close on outside click for click-triggered tooltips
@@ -42,15 +45,15 @@ export default function Tooltip({
   const isClick = trigger === "click";
 
   return (
-    <div
+    <span
       ref={ref}
-      className="relative inline-flex"
+      className={cn("relative inline-flex", className)}
       {...(!isClick && {
         onMouseEnter: () => setOpen(true),
         onMouseLeave: () => setOpen(false),
       })}
     >
-      <div
+      <span
         {...(isClick && {
           onClick: (e: React.MouseEvent) => {
             e.stopPropagation();
@@ -59,22 +62,27 @@ export default function Tooltip({
         })}
       >
         {children}
-      </div>
-      {open && (
-        <div
-          className={cn(
-            "absolute z-50 rounded-lg px-3.5 py-2.5 text-xs",
-            "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)]",
-            "shadow-lg shadow-black/30",
-            "animate-in fade-in duration-150",
-            interactive || isClick ? "pointer-events-auto" : "pointer-events-none",
-            isStringContent ? "whitespace-nowrap" : "w-64",
-            sideStyles[side],
-          )}
-        >
-          {content}
-        </div>
-      )}
-    </div>
+      </span>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ duration: 0.15 }}
+            className={cn(
+              "absolute z-50 rounded-lg px-3.5 py-2.5 text-xs",
+              "bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-secondary)]",
+              "shadow-lg shadow-black/30",
+              interactive || isClick ? "pointer-events-auto" : "pointer-events-none",
+              isStringContent ? "whitespace-nowrap" : "w-64",
+              sideStyles[side],
+            )}
+          >
+            {content}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </span>
   );
 }

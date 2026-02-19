@@ -64,19 +64,28 @@ export default function PositionSizer() {
           {/* Stats Grid */}
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg bg-[var(--bg-tertiary)] p-3">
-              <StatCard label="Shares" value={shares} />
+              <StatCard
+                label="Shares"
+                value={shares}
+                animatedValue={shares}
+                formatValue={(n) => String(Math.round(n))}
+              />
             </div>
             <div className="rounded-lg bg-[var(--bg-tertiary)] p-3">
               <StatCard
                 label="Risk Amount"
                 value={formatCurrency(riskAmount)}
                 valueColor="text-rose-500"
+                animatedValue={riskAmount}
+                formatValue={(n) => formatCurrency(n)}
               />
             </div>
             <div className="rounded-lg bg-[var(--bg-tertiary)] p-3">
               <StatCard
                 label="Capital Deployed"
                 value={formatCurrency(capitalDeployed)}
+                animatedValue={capitalDeployed}
+                formatValue={(n) => formatCurrency(n)}
               />
             </div>
             <div className="rounded-lg bg-[var(--bg-tertiary)] p-3">
@@ -90,6 +99,8 @@ export default function PositionSizer() {
                       ? "text-amber-500"
                       : undefined
                 }
+                animatedValue={capitalPercent}
+                formatValue={(n) => `${n.toFixed(1)}%`}
               />
             </div>
           </div>
