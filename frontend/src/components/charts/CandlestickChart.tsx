@@ -182,21 +182,21 @@ export default function CandlestickChart({
   /* ─── Create chart ─── */
   useEffect(() => {
     buildChart();
+    const container = containerRef.current;
+    const emaSeriesMap = emaSeriesRefs.current;
 
     return () => {
-      const container = containerRef.current;
       if (container) {
         const observer = (container as HTMLDivElement & { __resizeObserver?: ResizeObserver }).__resizeObserver;
         if (observer) {
           observer.disconnect();
         }
       }
-      // Null out ref before remove() so other cleanup effects skip their work
       const chart = chartRef.current;
       chartRef.current = null;
       candleSeriesRef.current = null;
       volumeSeriesRef.current = null;
-      emaSeriesRefs.current.clear();
+      emaSeriesMap.clear();
       chart?.remove();
     };
   }, [buildChart]);
