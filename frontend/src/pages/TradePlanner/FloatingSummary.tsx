@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
@@ -7,6 +8,7 @@ import {
   Play,
   AlertTriangle,
   StickyNote,
+  FlaskConical,
 } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
@@ -112,7 +114,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           transition={{ duration: 0.2 }}
-          className="absolute bottom-4 right-4 z-10 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)]/95 px-4 py-2 shadow-lg backdrop-blur-sm"
+          className="absolute bottom-4 right-4 z-10 rounded-full border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 shadow-lg backdrop-blur-sm"
         >
           <span className="text-sm font-medium text-[var(--text-secondary)]">
             {levelsSet}/3 levels set
@@ -128,7 +130,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           transition={{ duration: 0.2 }}
           onClick={() => setManualMinimize(false)}
-          className="absolute bottom-4 right-4 z-10 flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]/95 px-4 py-2 shadow-lg backdrop-blur-sm transition-colors hover:bg-[var(--bg-tertiary)]"
+          className="absolute bottom-4 right-4 z-10 flex items-center gap-2 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] px-4 py-2 shadow-lg backdrop-blur-sm transition-colors hover:bg-[var(--bg-tertiary)]"
         >
           <span className="font-data text-sm font-bold text-[var(--text-primary)]">
             {selectedStock?.ticker}
@@ -152,7 +154,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 20, scale: 0.95 }}
           transition={{ duration: 0.25 }}
-          className="absolute bottom-4 right-4 z-10 w-80 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)]/95 shadow-xl backdrop-blur-sm"
+          className="absolute bottom-4 right-4 z-10 w-80 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-xl backdrop-blur-sm"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-[var(--border-primary)] px-4 py-2.5">
@@ -312,29 +314,41 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           </div>
 
           {/* Footer buttons */}
-          <div className="flex gap-2 border-t border-[var(--border-primary)] px-4 py-2.5">
-            <Button
-              variant="secondary"
-              fullWidth
-              size="sm"
-              icon={<Save className="h-3.5 w-3.5" />}
-              loading={isSaving}
-              disabled={!canSave}
-              onClick={() => save(false)}
-            >
-              Save Plan
-            </Button>
-            <Button
-              variant="primary"
-              fullWidth
-              size="sm"
-              icon={<Play className="h-3.5 w-3.5" />}
-              loading={isSaving}
-              disabled={!canSave}
-              onClick={() => save(true)}
-            >
-              Save & Activate
-            </Button>
+          <div className="space-y-2 border-t border-[var(--border-primary)] px-4 py-2.5">
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                fullWidth
+                size="sm"
+                icon={<Save className="h-3.5 w-3.5" />}
+                loading={isSaving}
+                disabled={!canSave}
+                onClick={() => save(false)}
+              >
+                Save Plan
+              </Button>
+              <Button
+                variant="primary"
+                fullWidth
+                size="sm"
+                icon={<Play className="h-3.5 w-3.5" />}
+                loading={isSaving}
+                disabled={!canSave}
+                onClick={() => save(true)}
+              >
+                Save & Activate
+              </Button>
+            </div>
+            {setup && (
+              <Link
+                to="/backtest"
+                search={{ setup_type: setup.setup_type }}
+                className="flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[10px] font-medium text-accent transition-colors hover:bg-accent/10"
+              >
+                <FlaskConical className="h-3 w-3" />
+                Backtest this pattern
+              </Link>
+            )}
           </div>
         </motion.div>
       )}
