@@ -22,6 +22,9 @@ import type {
   RiskSummary,
   PortfolioAnalytics,
   SuggestLevelsResponse,
+  BacktestRun,
+  BacktestRunCreate,
+  BacktestTrade,
   PaginatedResponse,
   AuthTokens,
   SetupFilters,
@@ -74,6 +77,11 @@ const ENDPOINTS = {
   PRICE_ALERT_MARK_READ: "/v1/price-alerts/mark-read/",
   PRICE_ALERT_READ: (id: number) => `/v1/price-alerts/${id}/read/`,
 
+  // Backtests
+  BACKTESTS: "/v1/backtests/",
+  BACKTEST: (id: number) => `/v1/backtests/${id}/`,
+  BACKTEST_TRADES: (id: number) => `/v1/backtests/${id}/trades/`,
+
   // Auth
   TOKEN_REFRESH: "/v1/auth/token/refresh/",
   CURRENT_USER: "/v1/auth/me/",
@@ -120,6 +128,13 @@ export const queryKeys = {
     all: ["watchlists"] as const,
     list: ["watchlists", "list"] as const,
     detail: (id: number) => ["watchlists", "detail", id] as const,
+  },
+  backtests: {
+    all: ["backtests"] as const,
+    list: ["backtests", "list"] as const,
+    detail: (id: number) => ["backtests", "detail", id] as const,
+    trades: (id: number, page?: number) =>
+      ["backtests", "trades", id, page] as const,
   },
   priceAlerts: {
     all: ["priceAlerts"] as const,
@@ -631,6 +646,84 @@ export function useUpdateWatchlistItem() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.watchlists.all });
+    },
+  });
+}
+
+/* ═══════════════════════════════════════════════
+   Backtest Hooks
+   ═══════════════════════════════════════════════ */
+
+export function useBacktests() {
+  return useQuery({
+    queryKey: queryKeys.backtests.list,
+    queryFn: async () => {
+      const { data } = await apiClient.get<PaginatedResponse<BacktestRun>>(
+        ENDPOINTS.BACKTESTS,
+      );
+      return data;
+    },
+  });
+}
+
+export function useBacktest(id: number) {
+  return useQuery({
+    queryKey: queryKeys.backtests.detail(id),
+    queryFn: async () => {
+      const { data } = await apiClient.get<BacktestRun>(
+        ENDPOINTS.BACKTEST(id),
+      );
+      return data;
+    },
+    enabled: id > 0,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (status === "PENDING" || status === "RUNNING") return 3000;
+      return false;
+    },
+  });
+}
+
+export function useBacktestTrades(id: number, page?: number) {
+  return useQuery({
+    queryKey: queryKeys.backtests.trades(id, page),
+    queryFn: async () => {
+      const { data } = await apiClient.get<PaginatedResponse<BacktestTrade>>(
+        ENDPOINTS.BACKTEST_TRADES(id),
+        { params: { page } },
+      );
+      return data;
+    },
+    enabled: id > 0,
+  });
+}
+
+export function useCreateBacktest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: BacktestRunCreate) => {
+      const { data } = await apiClient.post<BacktestRun>(
+        ENDPOINTS.BACKTESTS,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.backtests.all });
+    },
+  });
+}
+
+export function useDeleteBacktest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await apiClient.delete(ENDPOINTS.BACKTEST(id));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.backtests.all });
     },
   });
 }

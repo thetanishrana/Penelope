@@ -274,6 +274,201 @@ export interface SuggestLevelsResponse {
   target_reasoning: string;
 }
 
+/* ─── Backtest Types ─── */
+
+export type BacktestStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+export type ExitReason =
+  | "TARGET_HIT"
+  | "STOP_HIT"
+  | "MAX_HOLD"
+  | "END_OF_PERIOD"
+  | "TRAILING_STOP";
+export type StockUniverseMode = "sp500" | "watchlist" | "custom";
+export type StopMethod = "pattern_based" | "atr_based" | "fixed_pct";
+export type TrailingStopMethod = "none" | "atr_trail" | "pct_trail";
+export type PositionSizingMethod = "percent_risk" | "fixed_dollar" | "fixed_shares";
+export type CommissionModel = "none" | "per_share" | "flat" | "pct";
+export type EntryTiming = "next_open" | "signal_close";
+
+export interface BacktestRunCreate {
+  // Strategy
+  setup_types: SetupType[];
+  // Universe & period
+  stock_universe_mode?: StockUniverseMode;
+  watchlist_ids?: number[];
+  custom_tickers?: string[];
+  start_date: string;
+  end_date: string;
+  min_price?: number;
+  min_avg_volume?: number;
+  // Risk & execution
+  initial_capital: number;
+  risk_per_trade_pct: number;
+  max_concurrent_positions?: number;
+  stop_method?: StopMethod;
+  slippage_pct?: number;
+  benchmark_ticker?: string;
+  // Advanced: entry
+  min_confidence?: number;
+  min_risk_reward?: number;
+  max_holding_days?: number;
+  entry_timing?: EntryTiming;
+  max_entry_gap_pct?: number;
+  position_sizing_method?: PositionSizingMethod;
+  fixed_dollar_amount?: number | null;
+  fixed_shares_amount?: number | null;
+  // Advanced: exit
+  atr_stop_multiplier?: number;
+  atr_stop_period?: number;
+  fixed_stop_pct?: number;
+  trailing_stop_method?: TrailingStopMethod;
+  trailing_atr_multiplier?: number;
+  trailing_pct?: number;
+  scale_out_enabled?: boolean;
+  scale_out_pct_at_1r?: number;
+  // Advanced: costs
+  commission_model?: CommissionModel;
+  commission_value?: number;
+  gap_slippage_enabled?: boolean;
+  // Advanced: validation
+  walk_forward_enabled?: boolean;
+  wf_in_sample_months?: number;
+  wf_out_of_sample_months?: number;
+  monte_carlo_enabled?: boolean;
+  monte_carlo_simulations?: number;
+}
+
+export interface BacktestRun {
+  id: number;
+  status: BacktestStatus;
+  progress_pct: number;
+  error_message: string;
+  // Params - basic
+  setup_types: SetupType[];
+  stock_universe_mode: StockUniverseMode;
+  watchlist_ids: number[];
+  custom_tickers: string[];
+  start_date: string;
+  end_date: string;
+  min_price: number;
+  min_avg_volume: number;
+  initial_capital: number;
+  risk_per_trade_pct: number;
+  max_concurrent_positions: number;
+  stop_method: StopMethod;
+  slippage_pct: number;
+  benchmark_ticker: string;
+  // Params - advanced entry
+  min_confidence: number;
+  min_risk_reward: number;
+  max_holding_days: number;
+  entry_timing: EntryTiming;
+  max_entry_gap_pct: number;
+  position_sizing_method: PositionSizingMethod;
+  fixed_dollar_amount: number | null;
+  fixed_shares_amount: number | null;
+  // Params - advanced exit
+  atr_stop_multiplier: number;
+  atr_stop_period: number;
+  fixed_stop_pct: number;
+  trailing_stop_method: TrailingStopMethod;
+  trailing_atr_multiplier: number;
+  trailing_pct: number;
+  scale_out_enabled: boolean;
+  scale_out_pct_at_1r: number;
+  // Params - costs
+  commission_model: CommissionModel;
+  commission_value: number;
+  gap_slippage_enabled: boolean;
+  // Params - validation
+  walk_forward_enabled: boolean;
+  wf_in_sample_months: number;
+  wf_out_of_sample_months: number;
+  monte_carlo_enabled: boolean;
+  monte_carlo_simulations: number;
+  // Results - existing
+  total_trades: number | null;
+  win_count: number | null;
+  loss_count: number | null;
+  win_rate: number | null;
+  profit_factor: number | null;
+  avg_r_multiple: number | null;
+  max_drawdown_pct: number | null;
+  total_return_pct: number | null;
+  sharpe_ratio: number | null;
+  // Results - new scalar
+  cagr: number | null;
+  sortino_ratio: number | null;
+  calmar_ratio: number | null;
+  max_drawdown_duration_days: number | null;
+  recovery_factor: number | null;
+  expectancy_r: number | null;
+  expectancy_dollars: number | null;
+  payoff_ratio: number | null;
+  largest_win: number | null;
+  largest_loss: number | null;
+  avg_hold_winners: number | null;
+  avg_hold_losers: number | null;
+  max_consecutive_wins: number | null;
+  max_consecutive_losses: number | null;
+  sqn: number | null;
+  exposure_pct: number | null;
+  total_commissions: number | null;
+  total_slippage_cost: number | null;
+  alpha: number | null;
+  beta: number | null;
+  gross_profit: number | null;
+  gross_loss: number | null;
+  // JSON blobs
+  equity_curve: { date: string; equity: number }[];
+  performance_by_setup: Record<
+    string,
+    {
+      count: number;
+      wins: number;
+      win_rate: number;
+      pnl: number;
+      avg_r: number;
+      avg_hold: number;
+    }
+  >;
+  monthly_returns: Record<string, number>;
+  drawdown_series: { date: string; drawdown_pct: number }[];
+  benchmark_curve: { date: string; equity: number }[];
+  yearly_returns: Record<string, number>;
+  trade_distribution: { bucket: string; count: number }[];
+  rolling_sharpe: { date: string; sharpe: number }[];
+  monte_carlo_results: Record<string, unknown>;
+  walk_forward_results: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BacktestTrade {
+  id: number;
+  stock_ticker: string;
+  stock_name: string;
+  setup_type: SetupType;
+  signal_date: string;
+  entry_date: string;
+  entry_price: number;
+  stop_price: number;
+  target_price: number;
+  exit_date: string | null;
+  exit_price: number | null;
+  exit_reason: ExitReason;
+  shares: number;
+  pnl: number | null;
+  r_multiple: number | null;
+  confidence_score: number;
+  is_short: boolean;
+  commission: number;
+  slippage_cost: number;
+  net_pnl: number | null;
+  hold_days: number | null;
+  direction: string;
+}
+
 /* ─── API Response Wrappers ─── */
 
 export interface PaginatedResponse<T> {
