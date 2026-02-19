@@ -4,7 +4,7 @@ import {
   Search,
   LineChart,
   Briefcase,
-  Eye,
+  FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +13,7 @@ const navItems = [
   { label: "Discover", path: "/discover", icon: Search },
   { label: "Planner", path: "/trade-planner", icon: LineChart },
   { label: "Portfolio", path: "/portfolio", icon: Briefcase },
-  { label: "Watch", path: "/watchlists", icon: Eye },
+  { label: "Backtest", path: "/backtest", icon: FlaskConical },
 ] as const;
 
 function MobileNavItem({ item }: { item: (typeof navItems)[number] }) {

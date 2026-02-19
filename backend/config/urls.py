@@ -9,6 +9,7 @@ api_v1_patterns = [
     path("", include("apps.trades.urls", namespace="trades")),
     path("", include("apps.briefings.urls", namespace="briefings")),
     path("", include("apps.watchlists.urls", namespace="watchlists")),
+    path("", include("apps.backtests.urls", namespace="backtests")),
 ]
 
 urlpatterns = [
