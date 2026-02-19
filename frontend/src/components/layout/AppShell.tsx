@@ -7,6 +7,7 @@ import {
   LineChart,
   Briefcase,
   Eye,
+  FlaskConical,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -50,6 +51,12 @@ const navSections = [
       { label: "Trade Planner", path: "/trade-planner", icon: LineChart, shortcut: "3" },
       { label: "Portfolio", path: "/portfolio", icon: Briefcase, shortcut: "4" },
       { label: "Watchlists", path: "/watchlists", icon: Eye, shortcut: "5" },
+    ],
+  },
+  {
+    label: "Analysis",
+    items: [
+      { label: "Backtest", path: "/backtest", icon: FlaskConical, shortcut: "6" },
     ],
   },
 ] as const;

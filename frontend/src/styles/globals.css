@@ -248,6 +248,12 @@ body {
   pointer-events: none;
 }
 
+/* ─── Subdue native date picker indicator ─── */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
 /* ─── Shake (form error feedback) ─── */
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
