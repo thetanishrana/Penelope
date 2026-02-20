@@ -151,11 +151,16 @@ class MarketIndicesView(APIView):
     """
     Fetch current market index data for S&P 500, NASDAQ, and VIX.
 
-    Responses are cached in Redis for 5 minutes to reduce external API calls.
+    Responses are cached in Redis for 5 minutes.  When yfinance is
+    unavailable, falls back to the last successful fetch (stale cache
+    with 24-hour TTL) so the frontend always shows closing data.
     """
 
     CACHE_KEY = "market_indices_data"
     CACHE_TIMEOUT = 300  # 5 minutes
+
+    STALE_CACHE_KEY = "market_indices_stale"
+    STALE_CACHE_TIMEOUT = 86400  # 24 hours
 
     INDEX_TICKERS = {
         "^GSPC": "S&P 500",
@@ -189,11 +194,17 @@ class MarketIndicesView(APIView):
             response_data = serializer.data
 
             cache.set(self.CACHE_KEY, response_data, self.CACHE_TIMEOUT)
+            cache.set(self.STALE_CACHE_KEY, response_data, self.STALE_CACHE_TIMEOUT)
 
             return Response(response_data)
 
         except Exception:
-            logger.exception("Failed to fetch market index data.")
+            logger.exception("Failed to fetch live market index data, trying stale cache.")
+
+            stale = cache.get(self.STALE_CACHE_KEY)
+            if stale is not None:
+                return Response(stale)
+
             return Response(
                 {"error": {"code": "external_api_error", "message": "Failed to fetch market index data."}},
                 status=status.HTTP_502_BAD_GATEWAY,

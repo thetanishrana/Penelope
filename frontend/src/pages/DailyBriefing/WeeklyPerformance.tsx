@@ -12,7 +12,7 @@ export default function WeeklyPerformance({ summary }: WeeklyPerformanceProps) {
     return null;
   }
 
-  const weekLabel = `${format(parseISO(summary.week_start), "MMM d")} – ${format(parseISO(summary.week_end), "MMM d")}`;
+  const weekLabel = `${format(parseISO(summary.week_start + "T12:00:00"), "MMM d")} – ${format(parseISO(summary.week_end + "T12:00:00"), "MMM d")}`;
   const pnlPositive = summary.total_pnl >= 0;
 
   return (
@@ -99,7 +99,7 @@ export default function WeeklyPerformance({ summary }: WeeklyPerformanceProps) {
                   {summary.best_trade.ticker}
                 </span>
                 <span className="font-data text-sm font-semibold text-emerald-500">
-                  +{formatCurrency(summary.best_trade.pnl)}
+                  {summary.best_trade.pnl >= 0 ? "+" : ""}{formatCurrency(summary.best_trade.pnl)}
                 </span>
                 {summary.best_trade.r_multiple !== null && (
                   <span className="font-data text-xs text-[var(--text-tertiary)]">

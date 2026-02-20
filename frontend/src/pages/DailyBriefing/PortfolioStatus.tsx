@@ -8,7 +8,7 @@ import type { TradePlan } from "@/types";
 
 export default function PortfolioStatus() {
   const navigate = useNavigate();
-  const { data, isLoading } = useTradePlans({ status: "ACTIVE" });
+  const { data, isLoading, error } = useTradePlans({ status: "ACTIVE" });
   const closePlan = useClosePlan();
   const [closingId, setClosingId] = useState<number | null>(null);
   const [exitPrice, setExitPrice] = useState("");
@@ -33,13 +33,9 @@ export default function PortfolioStatus() {
   }
 
   function getStatusDot(plan: TradePlan) {
-    if (!plan.actual_entry_price) return "bg-amber-500";
-    const current = n(plan.actual_entry_price);
-    const entry = n(plan.entry_price);
-    if (entry === 0) return "bg-amber-500";
-    const pnlPercent = ((current - entry) / entry) * 100;
-    if (pnlPercent > 2) return "bg-emerald-500";
-    if (pnlPercent < -2) return "bg-rose-500";
+    const pnl = computePnl(plan);
+    if (pnl > 0) return "bg-emerald-500";
+    if (pnl < 0) return "bg-rose-500";
     return "bg-amber-500";
   }
 
@@ -90,6 +86,20 @@ export default function PortfolioStatus() {
     );
   }
 
+  if (error) {
+    return (
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+        <div className="mb-4 flex items-center gap-2">
+          <Briefcase className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Active Positions
+          </h3>
+        </div>
+        <p className="text-sm text-rose-500">Failed to load positions.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
       <div className="mb-4 flex items-center gap-2">
@@ -101,7 +111,6 @@ export default function PortfolioStatus() {
 
       {positions.length === 0 ? (
         <EmptyState
-          compact
           icon={Inbox}
           title="No active positions"
           description="Discover setups to plan your next trade."
@@ -122,7 +131,7 @@ export default function PortfolioStatus() {
                   Entry
                 </th>
                 <th className="pb-2 pr-3 text-right font-medium text-[var(--text-secondary)]">
-                  Current
+                  Entry Fill
                 </th>
                 <th className="pb-2 pr-3 text-right font-medium text-[var(--text-secondary)]">
                   P&L ($)

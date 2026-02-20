@@ -5,37 +5,35 @@ import type { MarketIndex } from "@/types";
 
 interface MarketOverviewProps {
   indices: MarketIndex[];
-  vix: number;
+  vix?: number;
   marketBreadth?: string;
   trendStatus?: string;
 }
 
-/** Derive market status from current time (ET approximation via UTC-5) */
+/** Derive market status from current time using proper America/New_York timezone */
 function getMarketStatus(): { label: string; color: string; dotColor: string } {
   const now = new Date();
-  const utcH = now.getUTCHours();
-  const utcM = now.getUTCMinutes();
-  // Approximate ET = UTC-5 (ignoring DST for simplicity)
-  const etMinutes = (utcH - 5) * 60 + utcM;
-  const adjustedEt = etMinutes < 0 ? etMinutes + 24 * 60 : etMinutes;
+  const etStr = now.toLocaleString("en-US", { timeZone: "America/New_York" });
+  const et = new Date(etStr);
+  const etMinutes = et.getHours() * 60 + et.getMinutes();
 
   const preMarketOpen = 4 * 60;      // 4:00 AM ET
   const marketOpen = 9 * 60 + 30;     // 9:30 AM ET
   const marketClose = 16 * 60;        // 4:00 PM ET
   const afterHoursClose = 20 * 60;    // 8:00 PM ET
 
-  const isWeekday = now.getDay() >= 1 && now.getDay() <= 5;
+  const isWeekday = et.getDay() >= 1 && et.getDay() <= 5;
 
   if (!isWeekday) {
     return { label: "Closed", color: "text-[var(--text-tertiary)]", dotColor: "bg-[var(--text-tertiary)]" };
   }
-  if (adjustedEt >= marketOpen && adjustedEt < marketClose) {
+  if (etMinutes >= marketOpen && etMinutes < marketClose) {
     return { label: "Market Open", color: "text-emerald-500", dotColor: "bg-emerald-500" };
   }
-  if (adjustedEt >= preMarketOpen && adjustedEt < marketOpen) {
+  if (etMinutes >= preMarketOpen && etMinutes < marketOpen) {
     return { label: "Pre-Market", color: "text-amber-500", dotColor: "bg-amber-500" };
   }
-  if (adjustedEt >= marketClose && adjustedEt < afterHoursClose) {
+  if (etMinutes >= marketClose && etMinutes < afterHoursClose) {
     return { label: "After Hours", color: "text-amber-500", dotColor: "bg-amber-500" };
   }
   return { label: "Closed", color: "text-[var(--text-tertiary)]", dotColor: "bg-[var(--text-tertiary)]" };
@@ -101,10 +99,10 @@ function IndexCard({ index }: { index: MarketIndex }) {
   );
 }
 
-export default function MarketOverview({ indices, vix, marketBreadth, trendStatus }: MarketOverviewProps) {
+export default function MarketOverview({ indices, marketBreadth, trendStatus }: MarketOverviewProps) {
   const marketStatus = getMarketStatus();
 
-  if (indices.length === 0 && !vix) {
+  if (indices.length === 0) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 text-center">
         <Activity className="mx-auto mb-2 h-6 w-6 text-[var(--text-tertiary)]" />
@@ -118,33 +116,7 @@ export default function MarketOverview({ indices, vix, marketBreadth, trendStatu
     );
   }
 
-  // Build display indices: always show S&P 500, NASDAQ, VIX
-  const displayIndices: MarketIndex[] =
-    indices.length > 0
-      ? indices
-      : [
-          {
-            symbol: "SPY",
-            name: "S&P 500",
-            price: 0,
-            change: 0,
-            change_percent: 0,
-          },
-          {
-            symbol: "QQQ",
-            name: "NASDAQ",
-            price: 0,
-            change: 0,
-            change_percent: 0,
-          },
-          {
-            symbol: "VIX",
-            name: "VIX",
-            price: vix,
-            change: 0,
-            change_percent: 0,
-          },
-        ];
+  const displayIndices: MarketIndex[] = indices;
 
   const hasBreadthOrTrend = marketBreadth || trendStatus;
 

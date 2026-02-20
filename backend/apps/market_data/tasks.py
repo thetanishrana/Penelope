@@ -360,6 +360,7 @@ def warm_market_indices_cache(self) -> None:
 
         serializer = MarketIndexSerializer(indices_data, many=True)
         cache.set("market_indices_data", serializer.data, 300)
+        cache.set("market_indices_stale", serializer.data, 86400)
 
         logger.info("Market indices cache warmed: %d indices.", len(indices_data))
     except Exception as exc:
