@@ -2,12 +2,11 @@
 Views for the market_data app.
 
 Provides read-only endpoints for stocks and daily bars, a real-time market
-indices endpoint backed by yfinance, and a public health-check endpoint.
+indices endpoint via the configured provider, and a public health-check endpoint.
 """
 
 import logging
 from datetime import date, timedelta
-from decimal import Decimal
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -21,6 +20,7 @@ from rest_framework.views import APIView
 from apps.briefings.models import Catalyst
 from apps.briefings.serializers import CatalystSerializer
 from apps.market_data.models import DailyBar, Stock
+from apps.market_data.services.ingestion import DataIngestionService
 from apps.market_data.serializers import (
     DailyBarSerializer,
     MarketIndexSerializer,
@@ -105,6 +105,29 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         serializer = DailyBarSerializer(bars, many=True)
         return Response(serializer.data)
 
+    @action(detail=True, methods=["post"], url_path="fetch-bars")
+    def fetch_bars(self, request, ticker=None):
+        """
+        On-demand fetch of historical bars for a single stock.
+
+        Uses the configured data provider (yfinance or Polygon).
+        Idempotent: if bars already exist, returns 200 with bars_fetched=0.
+        """
+        stock = self.get_object()
+
+        if DailyBar.objects.filter(stock=stock).exists():
+            return Response({"bars_fetched": 0, "indicators_computed": 0})
+
+        try:
+            result = DataIngestionService().fetch_bars_for_stock(stock)
+            return Response(result, status=status.HTTP_201_CREATED)
+        except Exception:
+            logger.exception("On-demand bar fetch failed for %s.", stock.ticker)
+            return Response(
+                {"error": {"code": "external_api_error", "message": "Failed to fetch market data from provider."}},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
     @action(detail=True, methods=["get"], url_path="catalysts")
     def catalysts(self, request, ticker=None):
         """
@@ -146,34 +169,21 @@ class MarketIndicesView(APIView):
             return Response(cached)
 
         try:
-            import yfinance as yf
+            from apps.market_data.services.providers.factory import get_provider
 
-            indices_data = []
-            for symbol, name in self.INDEX_TICKERS.items():
-                ticker = yf.Ticker(symbol)
-                info = ticker.fast_info
+            provider = get_provider()
+            quotes = provider.get_index_quotes(list(self.INDEX_TICKERS.keys()))
 
-                current_price = getattr(info, "last_price", None) or 0
-                previous_close = getattr(info, "previous_close", None) or 0
-
-                change = Decimal(str(current_price)) - Decimal(str(previous_close))
-                change_percent = (
-                    (change / Decimal(str(previous_close)) * Decimal("100")).quantize(
-                        Decimal("0.01")
-                    )
-                    if previous_close
-                    else Decimal("0")
-                )
-
-                indices_data.append(
-                    {
-                        "symbol": symbol,
-                        "name": name,
-                        "price": Decimal(str(current_price)).quantize(Decimal("0.01")),
-                        "change": change.quantize(Decimal("0.01")),
-                        "change_percent": change_percent,
-                    }
-                )
+            indices_data = [
+                {
+                    "symbol": q.symbol,
+                    "name": self.INDEX_TICKERS.get(q.symbol, q.name),
+                    "price": q.price,
+                    "change": q.change,
+                    "change_percent": q.change_percent,
+                }
+                for q in quotes
+            ]
 
             serializer = MarketIndexSerializer(indices_data, many=True)
             response_data = serializer.data
@@ -182,12 +192,6 @@ class MarketIndicesView(APIView):
 
             return Response(response_data)
 
-        except ImportError:
-            logger.error("yfinance is not installed.")
-            return Response(
-                {"error": {"code": "service_unavailable", "message": "Market data service unavailable."}},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
         except Exception:
             logger.exception("Failed to fetch market index data.")
             return Response(

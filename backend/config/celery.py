@@ -34,6 +34,10 @@ app.conf.beat_schedule = {
         "task": "apps.briefings.tasks.refresh_catalysts",
         "schedule": crontab(minute=0, hour=18, day_of_week="0"),  # Sunday 6 PM ET
     },
+    "warm-market-indices": {
+        "task": "apps.market_data.tasks.warm_market_indices_cache",
+        "schedule": crontab(minute="*/4", hour="6-20", day_of_week="1-5"),
+    },
 }
 
 app.conf.timezone = "America/New_York"

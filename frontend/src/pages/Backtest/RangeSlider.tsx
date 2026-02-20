@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { InfoTip } from "@/components/ui";
 
 interface RangeSliderProps {
@@ -35,7 +35,7 @@ export default function RangeSlider({
           {glossaryTerm && <InfoTip term={glossaryTerm} />}
         </span>
         <AnimatePresence mode="wait">
-          <motion.span
+          <m.span
             key={displayValue}
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
@@ -44,7 +44,7 @@ export default function RangeSlider({
             className="font-data text-xs font-semibold text-[var(--text-primary)]"
           >
             {displayValue}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </div>
       <div className="relative flex h-5 items-center">

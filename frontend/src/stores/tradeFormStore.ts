@@ -21,6 +21,14 @@ interface TradeFormState {
   setSelectedStock: (stock: Stock | null) => void;
   setNotes: (notes: string) => void;
   setSetupType: (type: string | null) => void;
+  initializeForm: (source: {
+    entryPrice: number;
+    stopLoss: number;
+    targetPrice: number;
+    stock: Stock;
+    setupType?: string | null;
+    notes?: string;
+  }) => void;
   calculatePosition: () => void;
   reset: () => void;
 }
@@ -53,6 +61,15 @@ export const useTradeFormStore = create<TradeFormState>((set, get) => ({
 
   setField: (key, value) => {
     set({ [key]: value });
+    if (
+      key === "entryPrice" ||
+      key === "stopLoss" ||
+      key === "targetPrice" ||
+      key === "accountSize" ||
+      key === "riskPercent"
+    ) {
+      get().calculatePosition();
+    }
   },
 
   setSelectedStock: (stock) => {
@@ -65,6 +82,18 @@ export const useTradeFormStore = create<TradeFormState>((set, get) => ({
 
   setSetupType: (type) => {
     set({ setupType: type });
+  },
+
+  initializeForm: (source) => {
+    set({
+      entryPrice: source.entryPrice,
+      stopLoss: source.stopLoss,
+      targetPrice: source.targetPrice,
+      selectedStock: source.stock,
+      setupType: source.setupType ?? null,
+      notes: source.notes ?? "",
+    });
+    get().calculatePosition();
   },
 
   calculatePosition: () => {

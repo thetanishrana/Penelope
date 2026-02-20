@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
 
@@ -133,3 +133,123 @@ class PolygonGroupedDailyService:
 
             logger.exception("Grouped daily ingestion FAILED for %s.", target_date)
             raise
+
+    def backfill(
+        self,
+        days: int = 365,
+        ticker_limit: Optional[int] = None,
+    ) -> dict:
+        """
+        Backfill historical data by calling grouped daily for each date.
+
+        Parameters
+        ----------
+        days : int
+            Number of calendar days of history to fetch.
+        ticker_limit : int, optional
+            Ignored for grouped daily (the API returns all tickers per call).
+            Accepted for interface compatibility with DataIngestionService.
+
+        Returns
+        -------
+        dict
+            Summary with ``days_processed``, ``total_bars``, ``errors``,
+            ``api_calls_used``.
+        """
+        from apps.market_data.services.providers.polygon_provider import PolygonProvider
+
+        end_date = timezone.localdate()
+        start_date = end_date - timedelta(days=days)
+
+        sp500_stocks = {
+            s.ticker: s
+            for s in Stock.objects.filter(is_sp500=True, is_active=True)
+        }
+        if not sp500_stocks:
+            logger.warning("No active S&P 500 stocks — skipping backfill.")
+            return {"days_processed": 0, "total_bars": 0, "errors": 0, "api_calls_used": 0}
+
+        # On the free tier (5 calls/min, ~12s between calls), each day
+        # takes one API call. 365 days ~ 73 minutes.
+        estimated_minutes = round(days * 12 / 60, 1)
+        logger.info(
+            "Starting Polygon grouped backfill: %d days (%s to %s). "
+            "Estimated time on free tier: ~%.0f minutes.",
+            days,
+            start_date,
+            end_date,
+            estimated_minutes,
+        )
+
+        provider = PolygonProvider()
+        total_bars = 0
+        total_errors = 0
+        days_processed = 0
+        api_calls = 0
+        current = start_date
+
+        while current <= end_date:
+            # Skip weekends — markets are closed.
+            if current.weekday() >= 5:
+                current += timedelta(days=1)
+                continue
+
+            try:
+                all_bars = provider.get_grouped_daily_bars(current)
+                api_calls += 1
+
+                daily_bars = []
+                for bar_data in all_bars:
+                    stock = sp500_stocks.get(bar_data.ticker)
+                    if stock is None:
+                        continue
+                    daily_bars.append(
+                        DailyBar(
+                            stock=stock,
+                            time=bar_data.date,
+                            open=bar_data.open,
+                            high=bar_data.high,
+                            low=bar_data.low,
+                            close=bar_data.close,
+                            volume=bar_data.volume,
+                        )
+                    )
+
+                if daily_bars:
+                    DailyBar.objects.bulk_create(
+                        daily_bars,
+                        update_conflicts=True,
+                        unique_fields=["stock", "time"],
+                        update_fields=["open", "high", "low", "close", "volume"],
+                    )
+                    total_bars += len(daily_bars)
+
+                days_processed += 1
+                if days_processed % 10 == 0:
+                    logger.info(
+                        "Backfill progress: %d/%d weekdays processed, %d bars so far.",
+                        days_processed,
+                        days_processed,  # total unknown until done
+                        total_bars,
+                    )
+
+            except Exception:
+                total_errors += 1
+                logger.exception("Backfill failed for date %s.", current)
+
+            current += timedelta(days=1)
+
+        logger.info(
+            "Polygon backfill complete: %d days, %d bars, %d errors, %d API calls.",
+            days_processed,
+            total_bars,
+            total_errors,
+            api_calls,
+        )
+
+        return {
+            "days_processed": days_processed,
+            "total_bars": total_bars,
+            "errors": total_errors,
+            "api_calls_used": api_calls,
+        }

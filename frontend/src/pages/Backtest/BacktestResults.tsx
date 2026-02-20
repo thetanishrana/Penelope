@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { formatCurrency } from "@/lib/utils";
 import { Badge, Button, LoadingSkeleton } from "@/components/ui";
 import AnimatedPage from "@/components/layout/AnimatedPage";
@@ -84,14 +84,14 @@ export default function BacktestResults({
 
   return (
     <AnimatedPage>
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className="space-y-4"
       >
         {/* Sticky Header */}
-        <motion.div variants={staggerItem}>
+        <m.div variants={staggerItem}>
           <div className="sticky top-0 z-10 -mx-6 bg-[var(--bg-primary)] px-6 pb-4">
             <div className="flex items-center gap-3">
               <Button
@@ -116,10 +116,10 @@ export default function BacktestResults({
               </div>
             </div>
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Run parameters summary */}
-        <motion.div variants={staggerItem}>
+        <m.div variants={staggerItem}>
           <div className="flex flex-wrap gap-2">
             {[
               {
@@ -149,22 +149,22 @@ export default function BacktestResults({
               </span>
             ))}
           </div>
-        </motion.div>
+        </m.div>
 
         {/* Progress or Error */}
         {isRunning && (
-          <motion.div variants={staggerItem}>
+          <m.div variants={staggerItem}>
             <ProgressBar
               progress={run.progress_pct}
               status={run.status}
               setupTypes={run.setup_types}
               stockUniverseMode={run.stock_universe_mode}
             />
-          </motion.div>
+          </m.div>
         )}
 
         {run.status === "FAILED" && (
-          <motion.div variants={staggerItem}>
+          <m.div variants={staggerItem}>
             <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-4">
               <p className="text-sm font-medium text-rose-500">
                 Backtest failed
@@ -175,19 +175,19 @@ export default function BacktestResults({
                 </pre>
               )}
             </div>
-          </motion.div>
+          </m.div>
         )}
 
         {/* Results */}
         {run.status === "COMPLETED" && (
           <>
             {/* Stat cards */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               <ResultsStats run={run} />
-            </motion.div>
+            </m.div>
 
             {/* Tab navigation */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               <div className="flex gap-1 rounded-lg bg-[var(--bg-secondary)] p-1">
                 {RESULT_TABS.map((tab) => (
                   <button
@@ -203,10 +203,10 @@ export default function BacktestResults({
                   </button>
                 ))}
               </div>
-            </motion.div>
+            </m.div>
 
             {/* Tab content */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               {activeTab === "overview" && (
                 <div className="space-y-4">
                   <div className="grid gap-4 lg:grid-cols-2">
@@ -233,10 +233,10 @@ export default function BacktestResults({
               {activeTab === "analysis" && <AnalysisTab run={run} />}
 
               {activeTab === "comparison" && <ComparisonTab run={run} />}
-            </motion.div>
+            </m.div>
           </>
         )}
-      </motion.div>
+      </m.div>
     </AnimatedPage>
   );
 }

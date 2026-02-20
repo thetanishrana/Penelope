@@ -1,5 +1,5 @@
 import { FlaskConical } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { EmptyState } from "@/components/ui";
 import { staggerContainer, staggerItem } from "@/components/motion";
 import { useDeleteBacktest } from "@/api/endpoints";
@@ -40,21 +40,21 @@ export default function BacktestRunList({
   }
 
   return (
-    <motion.div
+    <m.div
       variants={staggerContainer}
       initial="initial"
       animate="animate"
       className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3"
     >
       {filtered.map((run) => (
-        <motion.div key={run.id} variants={staggerItem}>
+        <m.div key={run.id} variants={staggerItem}>
           <RunCard
             run={run}
             onSelect={onSelect}
             onDelete={(id) => deleteMutation.mutate(id)}
           />
-        </motion.div>
+        </m.div>
       ))}
-    </motion.div>
+    </m.div>
   );
 }

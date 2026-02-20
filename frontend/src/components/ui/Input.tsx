@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, type InputHTMLAttributes, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { errorVariants } from "@/components/motion";
 
@@ -89,7 +89,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         </div>
         <AnimatePresence>
           {error && (
-            <motion.p
+            <m.p
               variants={errorVariants}
               initial="initial"
               animate="animate"
@@ -97,7 +97,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
               className="mt-1 overflow-hidden text-xs text-rose-500"
             >
               {error}
-            </motion.p>
+            </m.p>
           )}
         </AnimatePresence>
         {hint && !error && (

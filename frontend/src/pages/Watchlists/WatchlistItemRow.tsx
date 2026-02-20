@@ -85,9 +85,10 @@ export default function WatchlistItemRow({
   if (view === "card") {
     return (
       <>
-        <div
+        <button
+          type="button"
           onClick={handleNavigate}
-          className="cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 transition-colors hover:bg-[var(--bg-tertiary)]"
+          className="w-full cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-left transition-colors hover:bg-[var(--bg-tertiary)]"
         >
           <div className="mb-2 flex items-center justify-between">
             <div className="min-w-0">
@@ -158,7 +159,7 @@ export default function WatchlistItemRow({
               </p>
             </div>
           </div>
-        </div>
+        </button>
 
         <Modal
           open={showRemoveConfirm}
