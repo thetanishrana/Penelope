@@ -16,18 +16,14 @@ import {
   Compass,
   Sun,
   Moon,
-  Bell,
-  ArrowUpRight,
-  ArrowDownRight,
-  X,
 } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui";
 import { dropdownVariants } from "@/components/motion";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
-import { useLogout, usePriceAlerts, useMarkAlertsRead } from "@/api/endpoints";
+import { useLogout } from "@/api/endpoints";
 import MobileNav from "./MobileNav";
 import CommandPalette from "./CommandPalette";
 import WelcomeTour from "@/components/guidance/WelcomeTour";
@@ -115,12 +111,7 @@ function SidebarLink({
 export function AppShell({ children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-
   const { user, logout } = useAuthStore();
-  const { data: alertsData } = usePriceAlerts(true);
-  const markRead = useMarkAlertsRead();
-  const unreadCount = alertsData?.results?.length ?? 0;
   const { startTour, tourCompleted } = useGuidanceStore();
   const { theme, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
@@ -338,105 +329,6 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main content */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <main className="relative flex-1 overflow-y-auto bg-[var(--bg-primary)] p-6 pb-20 md:pb-6">
-          {/* Alerts bell */}
-          <div className="absolute right-6 top-4 z-20 hidden md:block">
-            <div className="relative">
-              <button
-                onClick={() => setAlertsOpen(!alertsOpen)}
-                className="relative rounded-md p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]"
-                aria-label="Price alerts"
-              >
-                <Bell className="h-4 w-4" />
-                <AnimatePresence>
-                  {unreadCount > 0 && (
-                    <m.span
-                      key={unreadCount}
-                      initial={{ scale: 0 }}
-                      animate={{ scale: 1 }}
-                      exit={{ scale: 0 }}
-                      transition={{ type: "spring", stiffness: 500, damping: 20 }}
-                      className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
-                    >
-                      {unreadCount > 9 ? "9+" : unreadCount}
-                    </m.span>
-                  )}
-                </AnimatePresence>
-              </button>
-
-              <AnimatePresence>
-                {alertsOpen && (
-                  <m.div
-                    variants={dropdownVariants}
-                    initial="initial"
-                    animate="animate"
-                    exit="exit"
-                    className="absolute right-0 top-full z-50 mt-1 w-80 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-xl"
-                  >
-                    <div className="flex items-center justify-between border-b border-[var(--border-primary)] px-4 py-3">
-                      <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                        Price Alerts
-                      </h3>
-                      <div className="flex items-center gap-2">
-                        {unreadCount > 0 && (
-                          <button
-                            onClick={() => markRead.mutate()}
-                            className="text-xs text-accent hover:underline"
-                          >
-                            Mark all read
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setAlertsOpen(false)}
-                          className="rounded p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                    <div className="max-h-64 overflow-y-auto">
-                      {unreadCount === 0 ? (
-                        <p className="px-4 py-6 text-center text-sm text-[var(--text-tertiary)]">
-                          No unread alerts
-                        </p>
-                      ) : (
-                        alertsData?.results?.map((alert) => (
-                          <div
-                            key={alert.id}
-                            className="flex items-start gap-3 border-b border-[var(--border-primary)] px-4 py-3 last:border-0"
-                          >
-                            <div
-                              className={cn(
-                                "mt-0.5 rounded-full p-1",
-                                alert.alert_type === "ABOVE"
-                                  ? "bg-emerald-500/10 text-emerald-500"
-                                  : "bg-rose-500/10 text-rose-500",
-                              )}
-                            >
-                              {alert.alert_type === "ABOVE" ? (
-                                <ArrowUpRight className="h-3.5 w-3.5" />
-                              ) : (
-                                <ArrowDownRight className="h-3.5 w-3.5" />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium text-[var(--text-primary)]">
-                                {alert.stock.ticker}
-                              </p>
-                              <p className="text-xs text-[var(--text-secondary)]">
-                                {alert.alert_type === "ABOVE" ? "Above" : "Below"}{" "}
-                                {formatCurrency(alert.threshold_price)} — triggered at{" "}
-                                {formatCurrency(alert.triggered_price)}
-                              </p>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </m.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
           {children}
         </main>
 

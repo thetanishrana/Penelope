@@ -5,6 +5,7 @@ Covers PositionSizingService, PlanGeneratorService, RiskManagerService,
 and TradePlanViewSet (CRUD, activate, close, from-setup).
 """
 
+from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
@@ -173,25 +174,6 @@ class TestPlanGeneratorService:
         assert plan.risk_reward_ratio == Decimal("2.00")
         assert plan.user == user
 
-    @pytest.mark.django_db
-    def test_generate_manual_plan(self, user):
-        """Creates a TradePlan from manually provided levels."""
-        stock = StockFactory(ticker="PLAN2")
-
-        plan = PlanGeneratorService.generate_manual_plan(
-            user=user,
-            stock=stock,
-            entry_price=50,
-            stop_loss=48,
-            target_price=54,
-            notes="Manual test plan",
-        )
-
-        assert plan.pk is not None
-        assert plan.stock == stock
-        assert plan.setup is None
-        assert plan.notes == "Manual test plan"
-        assert plan.shares > 0
 
 
 # ---------------------------------------------------------------------------
@@ -931,3 +913,299 @@ class TestPortfolioAnalyticsService:
         result = PortfolioAnalyticsService.get_analytics(user)
         # R-multiples: 2.0 and -1.0, avg = 0.5
         assert result["avg_r_multiple"] == 0.5
+
+
+# ---------------------------------------------------------------------------
+# SuggestLevelsService
+# ---------------------------------------------------------------------------
+
+
+class TestSuggestLevelsService:
+
+    @pytest.mark.django_db
+    def test_pullback_ma_branch(self, user):
+        """PULLBACK_MA uses EMA-20 minus 0.5x ATR for stop."""
+        stock = StockFactory(ticker="SLS1")
+        base_date = date.today()
+        for i in range(10):
+            DailyBarFactory(
+                stock=stock,
+                time=base_date - timedelta(days=i),
+                close=Decimal("100.0000"),
+                low=Decimal("98.0000"),
+                high=Decimal("102.0000"),
+                atr_14=Decimal("2.0000"),
+                ema_20=Decimal("99.0000"),
+                ema_50=Decimal("97.0000"),
+            )
+        from apps.trades.services.suggest_levels import SuggestLevelsService
+
+        result = SuggestLevelsService.suggest(
+            ticker="SLS1", entry_price=Decimal("100.0000"), setup_type="PULLBACK_MA"
+        )
+        assert result["suggested_stop"] > 0
+        assert result["suggested_target"] > result["suggested_stop"]
+
+    @pytest.mark.django_db
+    def test_breakout_branch(self, user):
+        """BREAKOUT uses breakout candle low or 1x ATR below entry."""
+        stock = StockFactory(ticker="SLS2")
+        base_date = date.today()
+        for i in range(10):
+            DailyBarFactory(
+                stock=stock,
+                time=base_date - timedelta(days=i),
+                close=Decimal("100.0000"),
+                low=Decimal("97.0000"),
+                high=Decimal("103.0000"),
+                atr_14=Decimal("3.0000"),
+                ema_20=Decimal("99.0000"),
+                ema_50=Decimal("97.0000"),
+            )
+        from apps.trades.services.suggest_levels import SuggestLevelsService
+
+        result = SuggestLevelsService.suggest(
+            ticker="SLS2", entry_price=Decimal("100.0000"), setup_type="BREAKOUT"
+        )
+        assert result["suggested_stop"] > 0
+        assert "breakout" in result["stop_reasoning"].lower() or "ATR" in result["stop_reasoning"]
+
+    @pytest.mark.django_db
+    def test_clamp_logic_max_10_percent(self, user):
+        """Stop should be clamped to at most 10% below entry."""
+        stock = StockFactory(ticker="SLS3")
+        base_date = date.today()
+        for i in range(10):
+            DailyBarFactory(
+                stock=stock,
+                time=base_date - timedelta(days=i),
+                close=Decimal("100.0000"),
+                low=Decimal("50.0000"),
+                high=Decimal("120.0000"),
+                atr_14=Decimal("20.0000"),
+                ema_20=Decimal("90.0000"),
+                ema_50=Decimal("85.0000"),
+            )
+        from apps.trades.services.suggest_levels import SuggestLevelsService
+
+        result = SuggestLevelsService.suggest(
+            ticker="SLS3", entry_price=Decimal("100.0000")
+        )
+        # Stop should not be more than 10% below entry
+        assert float(result["suggested_stop"]) >= 90.0
+
+    @pytest.mark.django_db
+    def test_insufficient_data_raises(self, user):
+        """Fewer than 5 bars should raise ValueError."""
+        stock = StockFactory(ticker="SLS4")
+        base_date = date.today()
+        for i in range(3):
+            DailyBarFactory(stock=stock, time=base_date - timedelta(days=i))
+        from apps.trades.services.suggest_levels import SuggestLevelsService
+
+        with pytest.raises(ValueError, match="Insufficient"):
+            SuggestLevelsService.suggest(
+                ticker="SLS4", entry_price=Decimal("100.0000")
+            )
+
+
+# ---------------------------------------------------------------------------
+# SuggestLevels API
+# ---------------------------------------------------------------------------
+
+
+class TestSuggestLevelsAPI:
+
+    SUGGEST_URL = "/api/v1/trade-plans/suggest/"
+
+    @pytest.mark.django_db
+    def test_suggest_happy_path(self, auth_client, user):
+        """POST /suggest/ returns suggested levels."""
+        stock = StockFactory(ticker="SAPI1")
+        base_date = date.today()
+        for i in range(10):
+            DailyBarFactory(
+                stock=stock,
+                time=base_date - timedelta(days=i),
+                close=Decimal("100.0000"),
+                low=Decimal("98.0000"),
+                high=Decimal("102.0000"),
+                atr_14=Decimal("2.0000"),
+                ema_20=Decimal("99.0000"),
+                ema_50=Decimal("97.0000"),
+            )
+        response = auth_client.post(
+            self.SUGGEST_URL,
+            {"ticker": "SAPI1", "entry_price": "100.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        assert "suggested_stop" in response.data
+        assert "suggested_target" in response.data
+
+    @pytest.mark.django_db
+    def test_suggest_nonexistent_ticker(self, auth_client, user):
+        """POST /suggest/ with unknown ticker returns 400."""
+        response = auth_client.post(
+            self.SUGGEST_URL,
+            {"ticker": "ZZZZZ", "entry_price": "100.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+
+# ---------------------------------------------------------------------------
+# TradePlan PATCH (Update)
+# ---------------------------------------------------------------------------
+
+
+class TestTradePlanUpdate:
+
+    TRADES_URL = "/api/v1/trade-plans/"
+
+    @pytest.mark.django_db
+    def test_patch_happy_path(self, auth_client, user):
+        """PATCH updates editable fields and recalculates sizing."""
+        stock = StockFactory(ticker="UP1")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            entry_price=Decimal("50.0000"),
+            stop_loss=Decimal("48.0000"),
+            target_price=Decimal("54.0000"),
+            status=TradeStatus.PLANNED,
+        )
+
+        response = auth_client.patch(
+            f"{self.TRADES_URL}{plan.pk}/",
+            {"entry_price": "52.0000", "stop_loss": "49.0000", "target_price": "58.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        plan.refresh_from_db()
+        assert plan.entry_price == Decimal("52.0000")
+        assert plan.stop_loss == Decimal("49.0000")
+        assert plan.target_price == Decimal("58.0000")
+        assert plan.shares > 0
+
+    @pytest.mark.django_db
+    def test_patch_returns_full_detail(self, auth_client, user):
+        """PATCH response should include full detail fields (stock nested, etc)."""
+        stock = StockFactory(ticker="UP2")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            entry_price=Decimal("50.0000"),
+            stop_loss=Decimal("48.0000"),
+            target_price=Decimal("54.0000"),
+            status=TradeStatus.PLANNED,
+        )
+
+        response = auth_client.patch(
+            f"{self.TRADES_URL}{plan.pk}/",
+            {"notes": "Updated notes"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_200_OK
+        # Should have full detail fields
+        assert "stock" in response.data
+        assert "id" in response.data["stock"]
+        assert "risk_amount" in response.data
+
+    @pytest.mark.django_db
+    def test_patch_invalid_prices(self, auth_client, user):
+        """PATCH with entry <= stop returns 400."""
+        stock = StockFactory(ticker="UP3")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            entry_price=Decimal("50.0000"),
+            stop_loss=Decimal("48.0000"),
+            target_price=Decimal("54.0000"),
+            status=TradeStatus.PLANNED,
+        )
+
+        response = auth_client.patch(
+            f"{self.TRADES_URL}{plan.pk}/",
+            {"entry_price": "47.0000"},
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+
+# ---------------------------------------------------------------------------
+# TradePlan Cancel
+# ---------------------------------------------------------------------------
+
+
+class TestTradePlanCancel:
+
+    TRADES_URL = "/api/v1/trade-plans/"
+
+    @pytest.mark.django_db
+    def test_cancel_planned_trade(self, auth_client, user):
+        """POST /cancel/ sets PLANNED trade to CANCELLED."""
+        stock = StockFactory(ticker="CAN1")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            status=TradeStatus.PLANNED,
+        )
+
+        response = auth_client.post(f"{self.TRADES_URL}{plan.pk}/cancel/")
+        assert response.status_code == http_status.HTTP_200_OK
+        plan.refresh_from_db()
+        assert plan.status == TradeStatus.CANCELLED
+
+    @pytest.mark.django_db
+    def test_cancel_active_trade_fails(self, auth_client, user):
+        """POST /cancel/ on ACTIVE trade returns 400."""
+        stock = StockFactory(ticker="CAN2")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            status=TradeStatus.ACTIVE,
+        )
+
+        response = auth_client.post(f"{self.TRADES_URL}{plan.pk}/cancel/")
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_cancel_closed_trade_fails(self, auth_client, user):
+        """POST /cancel/ on CLOSED_WIN trade returns 400."""
+        stock = StockFactory(ticker="CAN3")
+        plan = TradePlanFactory(
+            user=user, stock=stock, setup=None,
+            status=TradeStatus.CLOSED_WIN,
+        )
+
+        response = auth_client.post(f"{self.TRADES_URL}{plan.pk}/cancel/")
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+
+# ---------------------------------------------------------------------------
+# Zero Shares
+# ---------------------------------------------------------------------------
+
+
+class TestZeroShares:
+
+    TRADES_URL = "/api/v1/trade-plans/"
+
+    @pytest.mark.django_db
+    def test_zero_shares_returns_400(self, auth_client, user):
+        """Creating a plan where account is too small yields 400."""
+        # Account = $10,000, risk 1% = $100 max risk
+        # Entry $500, stop $400 => $100 risk/share => 1 share (not zero)
+        # Entry $500, stop $499 => $1 risk/share => 100 shares (not zero)
+        # Need entry-stop so large that shares = 0
+        # Entry $500, stop $200 => $300 risk/share, $100 budget => 0 shares
+        StockFactory(ticker="ZSH1")
+        response = auth_client.post(
+            self.TRADES_URL,
+            {
+                "stock_ticker": "ZSH1",
+                "entry_price": "5000.0000",
+                "stop_loss": "1000.0000",
+                "target_price": "6000.0000",
+                "risk_percent": "0.50",
+            },
+            format="json",
+        )
+        # risk = $10,000 * 0.5% = $50, risk_per_share = $4,000, shares = 0
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST

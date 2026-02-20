@@ -214,6 +214,40 @@ class TradePlanViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
+    @action(detail=True, methods=["post"], url_path="cancel")
+    def cancel(self, request, pk=None):
+        """
+        Cancel a planned trade.
+
+        Only allowed from PLANNED status. Sets status to CANCELLED.
+        """
+        trade_plan = self.get_object()
+
+        if trade_plan.status != TradeStatus.PLANNED:
+            return Response(
+                {
+                    "error": {
+                        "code": "invalid_state",
+                        "message": f"Cannot cancel a trade with status '{trade_plan.get_status_display()}'.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        trade_plan.status = TradeStatus.CANCELLED
+        trade_plan.save(update_fields=["status", "updated_at"])
+
+        logger.info(
+            "Trade plan #%d cancelled for %s.",
+            trade_plan.pk,
+            trade_plan.stock.ticker,
+        )
+
+        return Response(
+            TradePlanDetailSerializer(trade_plan).data,
+            status=status.HTTP_200_OK,
+        )
+
     @action(
         detail=False,
         methods=["post"],

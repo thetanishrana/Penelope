@@ -73,7 +73,11 @@ export const useTradeFormStore = create<TradeFormState>((set, get) => ({
   },
 
   setSelectedStock: (stock) => {
-    set({ selectedStock: stock });
+    if (!stock) {
+      set({ selectedStock: null, entryPrice: 0, stopLoss: 0, targetPrice: 0, shares: 0, riskAmount: 0, riskReward: 0, notes: "", setupType: null });
+    } else {
+      set({ selectedStock: stock });
+    }
   },
 
   setNotes: (notes) => {

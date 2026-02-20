@@ -494,7 +494,7 @@ export default function PlanChartV2({
       {/* R:R overlay */}
       {entryPrice > 0 && stopLoss > 0 && (
         <div className="absolute right-14 top-3 rounded-md border border-[var(--border-primary)] bg-[var(--bg-card)]/90 px-3 py-1.5 font-data text-sm font-semibold text-[var(--text-primary)]">
-          R:R {rr > 0 ? `1:${rr.toFixed(2)}` : "N/A"}
+          R:R {rr > 0 ? `${rr.toFixed(1)}:1` : "N/A"}
         </div>
       )}
 
