@@ -166,13 +166,18 @@ export interface TradePerformance {
   status: TradeStatus;
 }
 
+export interface IndexData {
+  current_price: number | null;
+  daily_change: number | null;
+  daily_change_percent: number | null;
+}
+
 export interface MarketOverview {
-  spy_change: number;
-  qqq_change: number;
-  iwm_change: number;
+  indices: Record<string, IndexData>;
+  sentiment: string;
   vix: number;
-  market_breadth: string;
-  trend_status: string;
+  market_breadth?: string;
+  trend_status?: string;
 }
 
 export interface PortfolioStatus {
