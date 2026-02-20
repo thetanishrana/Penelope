@@ -11,6 +11,7 @@ interface PlanToolbarProps {
   onSuggestStop: () => void;
   onSuggestTarget: () => void;
   isSuggesting: boolean;
+  disabled?: boolean;
 }
 
 const MODE_CONFIG = {
@@ -46,6 +47,7 @@ export default function PlanToolbar({
   onSuggestStop,
   onSuggestTarget,
   isSuggesting,
+  disabled = false,
 }: PlanToolbarProps) {
   const { entryPrice, stopLoss, targetPrice } = useTradeFormStore();
 
@@ -93,12 +95,14 @@ export default function PlanToolbar({
           <button
             key={mode}
             onClick={() => onModeChange(isActive ? null : mode)}
+            disabled={disabled}
             className={cn(
               "flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-all",
               isActive
                 ? cn(config.activeBg, config.color)
                 : "border-transparent text-[var(--text-secondary)]",
               !isActive && config.hoverBg,
+              disabled && "cursor-not-allowed opacity-40",
             )}
           >
             {isSet ? (
@@ -125,7 +129,7 @@ export default function PlanToolbar({
       {/* Suggest buttons */}
       <button
         onClick={onSuggestStop}
-        disabled={entryPrice <= 0 || isSuggesting}
+        disabled={disabled || entryPrice <= 0 || isSuggesting}
         className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2.5 py-1.5 text-xs font-medium text-purple-400 transition-colors hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Lightbulb className="h-3.5 w-3.5" />
@@ -133,7 +137,7 @@ export default function PlanToolbar({
       </button>
       <button
         onClick={onSuggestTarget}
-        disabled={entryPrice <= 0 || isSuggesting}
+        disabled={disabled || entryPrice <= 0 || isSuggesting}
         className="flex items-center gap-1 rounded-md border border-purple-500/30 px-2.5 py-1.5 text-xs font-medium text-purple-400 transition-colors hover:bg-purple-500/10 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Lightbulb className="h-3.5 w-3.5" />

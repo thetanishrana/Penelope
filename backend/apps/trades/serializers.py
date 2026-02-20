@@ -34,11 +34,15 @@ class TradePlanListSerializer(serializers.ModelSerializer):
             "stop_loss",
             "target_price",
             "shares",
+            "risk_amount",
             "risk_reward_ratio",
             "status",
+            "actual_entry_price",
+            "actual_exit_price",
             "actual_pnl",
             "notes",
             "created_at",
+            "updated_at",
         ]
         read_only_fields = fields
 
@@ -172,13 +176,21 @@ class TradePlanCreateSerializer(serializers.Serializer):
         risk_percent = validated_data.get("risk_percent") or user.default_risk_percent
         notes = validated_data.get("notes", "")
 
-        sizing = PositionSizingService.calculate_position_size(
-            account_size=user.account_size,
-            risk_percent=risk_percent,
-            entry_price=entry_price,
-            stop_loss=stop_loss,
-            target_price=target_price,
-        )
+        try:
+            sizing = PositionSizingService.calculate_position_size(
+                account_size=user.account_size,
+                risk_percent=risk_percent,
+                entry_price=entry_price,
+                stop_loss=stop_loss,
+                target_price=target_price,
+            )
+        except ValueError as exc:
+            raise serializers.ValidationError({"detail": str(exc)})
+
+        if sizing["shares"] == 0:
+            raise serializers.ValidationError(
+                {"shares": "Account too small to afford even 1 share at this risk level."}
+            )
 
         trade_plan = TradePlan.objects.create(
             user=user,
@@ -261,6 +273,9 @@ class TradePlanUpdateSerializer(serializers.ModelSerializer):
 
         return instance
 
+    def to_representation(self, instance):
+        return TradePlanDetailSerializer(instance).data
+
 
 class ActivateSerializer(serializers.Serializer):
     """Serializer for the activate action -- requires actual entry price."""
@@ -268,6 +283,11 @@ class ActivateSerializer(serializers.Serializer):
     actual_entry_price = serializers.DecimalField(
         max_digits=10, decimal_places=4, required=True
     )
+
+    def validate_actual_entry_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Actual entry price must be positive.")
+        return value
 
 
 class CloseSerializer(serializers.Serializer):
@@ -277,6 +297,11 @@ class CloseSerializer(serializers.Serializer):
         max_digits=10, decimal_places=4, required=True
     )
     notes = serializers.CharField(required=False, default="", allow_blank=True)
+
+    def validate_actual_exit_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Actual exit price must be positive.")
+        return value
 
 
 class RiskSummarySerializer(serializers.Serializer):
