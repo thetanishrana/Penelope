@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
   Save,
@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
-import { useAuthStore } from "@/stores/authStore";
 import { useRiskSummary } from "@/api/endpoints";
 import { useTradePlanSave } from "@/hooks/useTradePlanSave";
 import { AnimatedNumber, Button } from "@/components/ui";
@@ -37,28 +36,13 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
     notes,
     setField,
     setNotes,
-    calculatePosition,
   } = useTradeFormStore();
 
-  const { user } = useAuthStore();
   const { data: riskSummary } = useRiskSummary();
   const { save, isSaving } = useTradePlanSave(setup);
 
   const [showNotes, setShowNotes] = useState(false);
   const [manualMinimize, setManualMinimize] = useState(false);
-
-  // Initialize from user settings
-  useEffect(() => {
-    if (user) {
-      if (user.account_size > 0) setField("accountSize", user.account_size);
-      if (user.default_risk_percent > 0) setField("riskPercent", user.default_risk_percent);
-    }
-  }, [user, setField]);
-
-  // Recalculate on any change
-  useEffect(() => {
-    calculatePosition();
-  }, [entryPrice, stopLoss, targetPrice, accountSize, riskPercent, calculatePosition]);
 
   // Determine card state
   const levelsSet = [entryPrice > 0, stopLoss > 0, targetPrice > 0].filter(Boolean).length;
@@ -107,7 +91,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
       {cardState === "hidden" && null}
 
       {cardState === "badge" && (
-        <motion.div
+        <m.div
           key="badge"
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -118,11 +102,11 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           <span className="text-sm font-medium text-[var(--text-secondary)]">
             {levelsSet}/3 levels set
           </span>
-        </motion.div>
+        </m.div>
       )}
 
       {cardState === "minimized" && (
-        <motion.button
+        <m.button
           key="minimized"
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -142,17 +126,17 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
           <span className="font-data text-sm text-[var(--text-secondary)]">
             {shares} shr
           </span>
-          <motion.span
+          <m.span
             animate={{ rotate: 180 }}
             transition={{ duration: 0.2 }}
           >
             <ChevronDown className="ml-1 h-3.5 w-3.5 text-[var(--text-tertiary)]" />
-          </motion.span>
-        </motion.button>
+          </m.span>
+        </m.button>
       )}
 
       {cardState === "expanded" && (
-        <motion.div
+        <m.div
           key="expanded"
           initial={{ opacity: 0, y: 20, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -174,13 +158,13 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               onClick={() => setManualMinimize(true)}
               className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--bg-tertiary)]"
             >
-              <motion.span
+              <m.span
                 className="block"
                 animate={{ rotate: 0 }}
                 transition={{ duration: 0.2 }}
               >
                 <ChevronDown className="h-4 w-4" />
-              </motion.span>
+              </m.span>
             </button>
           </div>
 
@@ -211,10 +195,11 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
             {/* Account & Risk */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="mb-0.5 block text-[10px] font-medium uppercase text-[var(--text-tertiary)]">
+                <label htmlFor="fs-account-size" className="mb-0.5 block text-[10px] font-medium uppercase text-[var(--text-tertiary)]">
                   Account Size
                 </label>
                 <input
+                  id="fs-account-size"
                   type="number"
                   step="100"
                   value={accountSize || ""}
@@ -299,17 +284,17 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               >
                 <StickyNote className="h-3 w-3" />
                 Notes
-                <motion.span
+                <m.span
                   className="block"
                   animate={{ rotate: showNotes ? 180 : 0 }}
                   transition={{ duration: 0.2 }}
                 >
                   <ChevronDown className="h-3 w-3" />
-                </motion.span>
+                </m.span>
               </button>
               <AnimatePresence>
                 {showNotes && (
-                  <motion.div
+                  <m.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
@@ -323,7 +308,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
                       placeholder="Trade rationale..."
                       className="mt-1 w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none"
                     />
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
             </div>
@@ -366,7 +351,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
               </Link>
             )}
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

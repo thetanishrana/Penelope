@@ -75,9 +75,9 @@ export default function SetupFilters() {
 
       {/* Setup Type Multi-select */}
       <div>
-        <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)]">
+        <span className="mb-2 flex items-center gap-1.5 text-sm font-medium text-[var(--text-primary)]">
           Setup Type <InfoTip term="setup_type_pullback_ma" side="right" />
-        </label>
+        </span>
         <div className="space-y-2">
           {SETUP_TYPES.map((type) => (
             <label
@@ -137,9 +137,9 @@ export default function SetupFilters() {
 
       {/* Price Range */}
       <div>
-        <label className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
+        <span className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
           Price Range
-        </label>
+        </span>
         <div className="flex items-center gap-2">
           <input
             type="number"
@@ -181,10 +181,11 @@ export default function SetupFilters() {
 
       {/* Scan Date */}
       <div>
-        <label className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
+        <label htmlFor="scan-date" className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
           Scan Date
         </label>
         <input
+          id="scan-date"
           type="date"
           value={scanDate}
           onChange={(e) => setFilter("scanDate", e.target.value)}

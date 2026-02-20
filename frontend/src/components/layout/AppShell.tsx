@@ -1,6 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
   Search,
@@ -89,7 +89,7 @@ function SidebarLink({
       )}
     >
       {isActive && (
-        <motion.div
+        <m.div
           layoutId="sidebar-active"
           className="absolute inset-0 rounded-md bg-[var(--sidebar-active)]"
           transition={{
@@ -291,7 +291,7 @@ export function AppShell({ children }: AppShellProps) {
 
             <AnimatePresence>
               {userMenuOpen && (
-                <motion.div
+                <m.div
                   variants={dropdownVariants}
                   initial="initial"
                   animate="animate"
@@ -328,7 +328,7 @@ export function AppShell({ children }: AppShellProps) {
                     <LogOut className="h-4 w-4" />
                     Logout
                   </button>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>
@@ -348,23 +348,22 @@ export function AppShell({ children }: AppShellProps) {
               <Bell className="h-4 w-4" />
               <AnimatePresence>
                 {unreadCount > 0 && (
-                  <motion.span
-                    key={unreadCount}
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    exit={{ scale: 0 }}
+                  <m.span
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.8, opacity: 0 }}
                     transition={{ type: "spring", stiffness: 500, damping: 20 }}
                     className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white"
                   >
                     {unreadCount > 9 ? "9+" : unreadCount}
-                  </motion.span>
+                  </m.span>
                 )}
               </AnimatePresence>
             </button>
 
             <AnimatePresence>
               {alertsOpen && (
-                <motion.div
+                <m.div
                   variants={dropdownVariants}
                   initial="initial"
                   animate="animate"
@@ -431,7 +430,7 @@ export function AppShell({ children }: AppShellProps) {
                       ))
                     )}
                   </div>
-                </motion.div>
+                </m.div>
               )}
             </AnimatePresence>
           </div>

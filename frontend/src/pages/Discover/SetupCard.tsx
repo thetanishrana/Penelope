@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -51,7 +51,7 @@ export default function SetupCard({ setup }: SetupCardProps) {
   }
 
   return (
-    <motion.div
+    <m.div
       onClick={() => navigate({ to: "/discover/$setupId", params: { setupId: String(setup.id) } })}
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -147,6 +147,6 @@ export default function SetupCard({ setup }: SetupCardProps) {
       >
         Plan Trade
       </Button>
-    </motion.div>
+    </m.div>
   );
 }

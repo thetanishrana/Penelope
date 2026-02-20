@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Button, Input } from "@/components/ui";
 
 const PRESETS = [
@@ -48,21 +48,15 @@ export default function DateRangePicker({
   onStartDateChange,
   onEndDateChange,
 }: DateRangePickerProps) {
-  const [activePreset, setActivePreset] = useState<string | null>(() =>
-    detectActivePreset(startDate, endDate),
+  const activePreset = useMemo(
+    () => detectActivePreset(startDate, endDate),
+    [startDate, endDate],
   );
 
-  // Clear active preset when user manually edits dates
-  useEffect(() => {
-    const detected = detectActivePreset(startDate, endDate);
-    if (!detected) setActivePreset(null);
-  }, [startDate, endDate]);
-
-  function applyPreset(label: string, months: number) {
+  function applyPreset(_label: string, months: number) {
     const { start, end } = getPresetDates(months);
     onStartDateChange(start);
     onEndDateChange(end);
-    setActivePreset(label);
   }
 
   const rangeDays = useMemo(() => daysBetween(startDate, endDate), [startDate, endDate]);

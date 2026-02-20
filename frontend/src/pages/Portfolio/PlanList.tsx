@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { ChevronUp, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { EmptyState, InfoTip } from "@/components/ui";
@@ -105,9 +105,9 @@ export default function PlanList({ plans, isLoading }: PlanListProps) {
                 { field: "status" as SortField, label: "Status" },
                 { field: "actual_pnl" as SortField, label: "P&L" },
                 { field: null, label: "Actions" },
-              ].map((col, idx) => (
+              ].map((col) => (
                 <th
-                  key={idx}
+                  key={col.label || col.field}
                   className={cn(
                     "px-4 py-3 text-left font-medium text-[var(--text-secondary)]",
                     col.field && "cursor-pointer select-none hover:text-[var(--text-primary)]",
@@ -120,12 +120,12 @@ export default function PlanList({ plans, isLoading }: PlanListProps) {
                     {col.label}
                     {col.label === "R:R" && <InfoTip term="rr_ratio" />}
                     {col.field && col.field === sortField && (
-                      <motion.span
+                      <m.span
                         animate={{ rotate: sortDir === "desc" ? 180 : 0 }}
                         transition={{ duration: 0.2 }}
                       >
                         <ChevronUp className="h-3 w-3" />
-                      </motion.span>
+                      </m.span>
                     )}
                   </div>
                 </th>
@@ -141,13 +141,13 @@ export default function PlanList({ plans, isLoading }: PlanListProps) {
       </div>
 
       {/* Mobile Cards */}
-      <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3 md:hidden">
+      <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3 md:hidden">
         {sortedPlans.map((plan) => (
-          <motion.div key={plan.id} variants={staggerItem}>
+          <m.div key={plan.id} variants={staggerItem}>
             <PlanRow plan={plan} view="card" />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
     </>
   );
 }

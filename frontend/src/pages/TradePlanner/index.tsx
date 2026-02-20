@@ -1,11 +1,13 @@
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useState, useRef } from "react";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { LineChart } from "lucide-react";
 import {
   useSetup,
   useStockBars,
+  useFetchStockBars,
   useTradePlan,
   useSuggestLevels,
+  useCurrentUser,
 } from "@/api/endpoints";
 import { extractEmaData } from "@/lib/chartData";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
@@ -30,22 +32,33 @@ export default function TradePlanner() {
   // Fetch existing plan if editing
   const { data: existingPlan, isLoading: planLoading } = useTradePlan(planId ?? 0);
 
+  const { data: currentUser } = useCurrentUser();
+
   const {
     entryPrice,
     stopLoss,
     targetPrice,
     selectedStock,
     setField,
-    setSelectedStock,
-    setSetupType,
+    initializeForm,
     reset,
   } = useTradeFormStore();
 
+  // Initialize account settings from user profile before any form initialization
+  useEffect(() => {
+    if (currentUser) {
+      useTradeFormStore.getState().setField("accountSize", currentUser.account_size);
+      useTradeFormStore.getState().setField("riskPercent", currentUser.default_risk_percent);
+    }
+  }, [currentUser]);
+
   const [activeMode, setActiveMode] = useState<PlacementMode>(null);
-  const [suggestedStop, setSuggestedStop] = useState<number | undefined>();
-  const [suggestedTarget, setSuggestedTarget] = useState<number | undefined>();
-  const [stopReasoning, setStopReasoning] = useState<string | undefined>();
-  const [targetReasoning, setTargetReasoning] = useState<string | undefined>();
+  const [suggestions, setSuggestions] = useState<{
+    stop?: number;
+    target?: number;
+    stopReasoning?: string;
+    targetReasoning?: string;
+  }>({});
 
   const suggestLevels = useSuggestLevels();
 
@@ -54,29 +67,44 @@ export default function TradePlanner() {
     selectedStock?.ticker ?? "",
   );
 
-  // Populate from setup
+  // On-demand bar fetch when DB has no bars for this stock
+  const fetchBars = useFetchStockBars();
+  const fetchAttempted = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (
+      selectedStock &&
+      !barsLoading &&
+      stockBars &&
+      stockBars.length === 0 &&
+      !fetchBars.isPending &&
+      !fetchAttempted.current.has(selectedStock.ticker)
+    ) {
+      fetchAttempted.current.add(selectedStock.ticker);
+      fetchBars.mutate(selectedStock.ticker);
+    }
+  }, [selectedStock, barsLoading, stockBars, fetchBars]);
+
+  // Initialize form from setup or existing plan (single authority)
   useEffect(() => {
     if (setup) {
-      setField("entryPrice", setup.suggested_entry);
-      setField("stopLoss", setup.suggested_stop);
-      setField("targetPrice", setup.suggested_target);
-      setSelectedStock(setup.stock);
-      setSetupType(setup.setup_type);
+      initializeForm({
+        entryPrice: setup.suggested_entry,
+        stopLoss: setup.suggested_stop,
+        targetPrice: setup.suggested_target,
+        stock: setup.stock,
+        setupType: setup.setup_type,
+      });
+    } else if (existingPlan) {
+      initializeForm({
+        entryPrice: existingPlan.entry_price,
+        stopLoss: existingPlan.stop_loss,
+        targetPrice: existingPlan.target_price,
+        stock: existingPlan.stock,
+        notes: existingPlan.notes ?? undefined,
+      });
     }
-  }, [setup, setField, setSelectedStock, setSetupType]);
-
-  // Populate from existing plan
-  useEffect(() => {
-    if (existingPlan) {
-      setField("entryPrice", existingPlan.entry_price);
-      setField("stopLoss", existingPlan.stop_loss);
-      setField("targetPrice", existingPlan.target_price);
-      setSelectedStock(existingPlan.stock);
-      if (existingPlan.notes) {
-        useTradeFormStore.getState().setNotes(existingPlan.notes);
-      }
-    }
-  }, [existingPlan, setField, setSelectedStock]);
+  }, [setup, existingPlan, initializeForm]);
 
   // Reset form on unmount
   useEffect(() => {
@@ -129,12 +157,15 @@ export default function TradePlanner() {
       },
       {
         onSuccess: (data) => {
-          setSuggestedStop(data.suggested_stop);
-          setStopReasoning(data.stop_reasoning);
-          if (data.suggested_target) {
-            setSuggestedTarget(data.suggested_target);
-            setTargetReasoning(data.target_reasoning);
-          }
+          setSuggestions((prev) => ({
+            ...prev,
+            stop: data.suggested_stop,
+            stopReasoning: data.stop_reasoning,
+            ...(data.suggested_target && {
+              target: data.suggested_target,
+              targetReasoning: data.target_reasoning,
+            }),
+          }));
         },
       },
     );
@@ -150,32 +181,33 @@ export default function TradePlanner() {
       },
       {
         onSuccess: (data) => {
-          setSuggestedTarget(data.suggested_target);
-          setTargetReasoning(data.target_reasoning);
-          if (data.suggested_stop) {
-            setSuggestedStop(data.suggested_stop);
-            setStopReasoning(data.stop_reasoning);
-          }
+          setSuggestions((prev) => ({
+            ...prev,
+            target: data.suggested_target,
+            targetReasoning: data.target_reasoning,
+            ...(data.suggested_stop && {
+              stop: data.suggested_stop,
+              stopReasoning: data.stop_reasoning,
+            }),
+          }));
         },
       },
     );
   }, [selectedStock, entryPrice, suggestLevels]);
 
   const handleAcceptSuggestedStop = useCallback(() => {
-    if (suggestedStop) {
-      setField("stopLoss", suggestedStop);
-      setSuggestedStop(undefined);
-      setStopReasoning(undefined);
+    if (suggestions.stop) {
+      setField("stopLoss", suggestions.stop);
+      setSuggestions((prev) => ({ ...prev, stop: undefined, stopReasoning: undefined }));
     }
-  }, [suggestedStop, setField]);
+  }, [suggestions.stop, setField]);
 
   const handleAcceptSuggestedTarget = useCallback(() => {
-    if (suggestedTarget) {
-      setField("targetPrice", suggestedTarget);
-      setSuggestedTarget(undefined);
-      setTargetReasoning(undefined);
+    if (suggestions.target) {
+      setField("targetPrice", suggestions.target);
+      setSuggestions((prev) => ({ ...prev, target: undefined, targetReasoning: undefined }));
     }
-  }, [suggestedTarget, setField]);
+  }, [suggestions.target, setField]);
 
   return (
     <div className="flex h-full flex-col">
@@ -206,6 +238,18 @@ export default function TradePlanner() {
               </p>
             </div>
           </div>
+        ) : fetchBars.isPending ? (
+          <div className="flex h-full min-h-[500px] items-center justify-center">
+            <div className="text-center">
+              <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+              <p className="text-sm text-[var(--text-secondary)]">
+                Fetching market data...
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-tertiary)]">
+                Downloading historical bars for {selectedStock?.ticker}
+              </p>
+            </div>
+          </div>
         ) : bars.length > 0 ? (
           <div className="relative h-full min-h-[500px]">
             <PlanChartV2
@@ -216,14 +260,32 @@ export default function TradePlanner() {
               targetPrice={targetPrice}
               activeMode={activeMode}
               onPricePlace={handlePricePlace}
-              suggestedStop={suggestedStop}
-              suggestedTarget={suggestedTarget}
-              stopReasoning={stopReasoning}
-              targetReasoning={targetReasoning}
+              suggestedStop={suggestions.stop}
+              suggestedTarget={suggestions.target}
+              stopReasoning={suggestions.stopReasoning}
+              targetReasoning={suggestions.targetReasoning}
               onAcceptSuggestedStop={handleAcceptSuggestedStop}
               onAcceptSuggestedTarget={handleAcceptSuggestedTarget}
             />
             <FloatingSummary setup={setup ?? null} />
+          </div>
+        ) : selectedStock && fetchBars.isError ? (
+          <div className="flex h-full min-h-[500px] items-center justify-center">
+            <div className="text-center">
+              <LineChart className="mx-auto mb-3 h-10 w-10 text-red-400" />
+              <p className="text-sm text-[var(--text-secondary)]">
+                Failed to fetch market data for {selectedStock.ticker}
+              </p>
+              <button
+                onClick={() => {
+                  fetchAttempted.current.delete(selectedStock.ticker);
+                  fetchBars.mutate(selectedStock.ticker);
+                }}
+                className="mt-3 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90"
+              >
+                Retry
+              </button>
+            </div>
           </div>
         ) : (
           <div className="flex h-full min-h-[500px] items-center justify-center">

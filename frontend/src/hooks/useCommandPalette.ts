@@ -7,14 +7,15 @@ export interface Command {
   action: () => void;
 }
 
-export function useCommandPalette(commands: Command[]) {
+export function useCommandPalette(commands: Command[], onOpen?: () => void) {
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const open = useCallback(() => {
     setSearch("");
     setIsOpen(true);
-  }, []);
+    onOpen?.();
+  }, [onOpen]);
 
   const close = useCallback(() => {
     setIsOpen(false);

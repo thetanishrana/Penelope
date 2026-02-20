@@ -1,5 +1,5 @@
 import { Play, RotateCcw } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
@@ -40,7 +40,7 @@ export default function PreRunSummary({
       <div className="flex flex-1 flex-wrap gap-1.5">
         <AnimatePresence mode="popLayout">
           {pills.map((pill) => (
-            <motion.span
+            <m.span
               key={String(pill)}
               layout
               initial={{ opacity: 0, scale: 0.8 }}
@@ -50,7 +50,7 @@ export default function PreRunSummary({
               className="rounded-md bg-[var(--bg-tertiary)] px-2 py-1 font-data text-[11px] font-medium text-[var(--text-secondary)]"
             >
               {pill}
-            </motion.span>
+            </m.span>
           ))}
         </AnimatePresence>
       </div>

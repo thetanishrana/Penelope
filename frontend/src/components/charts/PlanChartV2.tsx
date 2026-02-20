@@ -73,8 +73,15 @@ export default function PlanChartV2({
   const suggestedStopLineRef = useRef<IPriceLine | null>(null);
   const suggestedTargetLineRef = useRef<IPriceLine | null>(null);
 
+  // Stable ref for prop callback to avoid re-subscribing chart events
+  const onPricePlaceRef = useRef(onPricePlace);
+  useEffect(() => {
+    onPricePlaceRef.current = onPricePlace;
+  });
+
   const [hoveredSuggest, setHoveredSuggest] = useState<"stop" | "target" | null>(null);
   const [tooltipPos, setTooltipPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [containerWidth, setContainerWidth] = useState(0);
 
   /* ─── Coordinate conversion ─── */
   const priceFromY = useCallback((y: number): number | null => {
@@ -212,10 +219,12 @@ export default function PlanChartV2({
 
     const resizeObserver = new ResizeObserver(() => {
       if (containerRef.current && chartRef.current) {
+        const w = containerRef.current.clientWidth;
         chartRef.current.applyOptions({
-          width: containerRef.current.clientWidth,
+          width: w,
           height: containerRef.current.clientHeight,
         });
+        setContainerWidth(w);
         drawOverlay();
       }
     });
@@ -400,14 +409,14 @@ export default function PlanChartV2({
       const price = priceFromY(param.point.y);
       if (price === null) return;
 
-      onPricePlace(activeMode, price);
+      onPricePlaceRef.current(activeMode, price);
     };
 
     chart.subscribeClick(handleClick);
     return () => {
       chart.unsubscribeClick(handleClick);
     };
-  }, [activeMode, priceFromY, onPricePlace]);
+  }, [activeMode, priceFromY]);
 
   /* ─── Cursor style based on mode ─── */
   useEffect(() => {
@@ -508,7 +517,7 @@ export default function PlanChartV2({
         <div
           className="pointer-events-none absolute z-20 max-w-xs rounded-lg border border-purple-500/30 bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-secondary)] shadow-lg"
           style={{
-            left: Math.min(tooltipPos.x + 12, (containerRef.current?.clientWidth ?? 300) - 200),
+            left: Math.min(tooltipPos.x + 12, (containerWidth || 300) - 200),
             top: tooltipPos.y - 40,
           }}
         >

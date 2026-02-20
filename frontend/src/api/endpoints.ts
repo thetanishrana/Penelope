@@ -42,6 +42,7 @@ const ENDPOINTS = {
   STOCK: (ticker: string) => `/v1/stocks/${ticker}/`,
   STOCK_CATALYSTS: (ticker: string) => `/v1/stocks/${ticker}/catalysts/`,
   STOCK_BARS: (ticker: string) => `/v1/stocks/${ticker}/bars/`,
+  STOCK_FETCH_BARS: (ticker: string) => `/v1/stocks/${ticker}/fetch-bars/`,
 
   // Setups
   SETUPS: "/v1/setups/",
@@ -207,6 +208,23 @@ export function useStockBars(ticker: string) {
   });
 }
 
+export function useFetchStockBars() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ticker: string) => {
+      const { data } = await apiClient.post<{
+        bars_fetched: number;
+        indicators_computed: number;
+      }>(ENDPOINTS.STOCK_FETCH_BARS(ticker));
+      return data;
+    },
+    onSuccess: (_data, ticker) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.stocks.bars(ticker) });
+    },
+  });
+}
+
 /* ═══════════════════════════════════════════════
    Setup Hooks
    ═══════════════════════════════════════════════ */
@@ -313,21 +331,15 @@ export function useCreateTradePlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (
-      plan: Omit<
-        TradePlan,
-        | "id"
-        | "user"
-        | "stock"
-        | "setup"
-        | "status"
-        | "actual_entry_price"
-        | "actual_exit_price"
-        | "actual_pnl"
-        | "created_at"
-        | "updated_at"
-      > & { stock_id: number; setup_id?: number },
-    ) => {
+    mutationFn: async (plan: {
+      stock_id: number;
+      entry_price: number;
+      stop_loss: number;
+      target_price: number;
+      risk_percent?: number;
+      setup_id?: number;
+      notes?: string;
+    }) => {
       const { data } = await apiClient.post<TradePlan>(
         ENDPOINTS.TRADE_PLANS,
         plan,

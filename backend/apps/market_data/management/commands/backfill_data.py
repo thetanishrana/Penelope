@@ -21,11 +21,11 @@ from __future__ import annotations
 import logging
 import time
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from apps.market_data.models import Stock
 from apps.market_data.services.indicators import IndicatorService
-from apps.market_data.services.ingestion import DataIngestionService
 
 logger = logging.getLogger(__name__)
 
@@ -59,24 +59,37 @@ class Command(BaseCommand):
         skip_indicators: bool = options["skip_indicators"]
 
         # --- Step 1: Backfill OHLCV bars. ---
+        provider_name = getattr(settings, "DATA_PROVIDER", "yfinance").lower()
         self.stdout.write(
-            f"Starting backfill: {days} days"
+            f"Starting backfill: {days} days, provider={provider_name}"
             + (f", limit={ticker_limit} tickers" if ticker_limit else "")
             + "."
         )
 
         t0 = time.monotonic()
 
-        ingestion_service = DataIngestionService()
-        result = ingestion_service.backfill(days=days, ticker_limit=ticker_limit)
+        if provider_name in ("polygon", "massive"):
+            from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+            ingestion_service = PolygonGroupedDailyService()
+            result = ingestion_service.backfill(days=days, ticker_limit=ticker_limit)
+        else:
+            from apps.market_data.services.ingestion import DataIngestionService
+
+            ingestion_service = DataIngestionService()
+            result = ingestion_service.backfill(days=days, ticker_limit=ticker_limit)
 
         elapsed_backfill = time.monotonic() - t0
 
+        bars = result.get("total_bars", 0)
+        errors = result.get("errors", 0)
+        batches = result.get("batches") or result.get("days_processed", 0)
+        unit = "days" if provider_name in ("polygon", "massive") else "batches"
         self.stdout.write(
             self.style.SUCCESS(
                 f"Backfill complete in {elapsed_backfill:.1f}s: "
-                f"{result['total_bars']} bars across {result['batches']} batches, "
-                f"{result['errors']} errors."
+                f"{bars} bars across {batches} {unit}, "
+                f"{errors} errors."
             )
         )
 

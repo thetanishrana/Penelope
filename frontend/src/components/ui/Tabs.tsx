@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export interface Tab {
@@ -28,7 +28,7 @@ export default function Tabs({ tabs, value, onChange }: TabsProps) {
           )}
         >
           {value === tab.value && (
-            <motion.div
+            <m.div
               layoutId="tab-indicator"
               className="absolute inset-0 rounded-md bg-[var(--bg-card)]"
               transition={{ type: "spring", damping: 25, stiffness: 300 }}

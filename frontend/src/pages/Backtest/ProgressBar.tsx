@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Card } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
 import { UNIVERSE_LABELS } from "./constants";
@@ -40,7 +40,7 @@ export default function ProgressBar({
         </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
-        <motion.div
+        <m.div
           className="h-full rounded-full bg-accent"
           initial={{ width: 0 }}
           animate={{ width: `${progress}%` }}

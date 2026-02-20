@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -188,13 +188,13 @@ export default function ActionItems({ items }: ActionItemsProps) {
           {sorted.filter((i) => i.priority === "high").length} urgent
         </span>
       </div>
-      <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
-        {sorted.map((item, idx) => (
-          <motion.div key={`${item.type}-${item.ticker}-${idx}`} variants={staggerItem}>
+      <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
+        {sorted.map((item) => (
+          <m.div key={`${item.type}-${item.ticker}`} variants={staggerItem}>
             <ActionItemCard item={item} />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

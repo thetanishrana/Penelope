@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight, ChevronRight, Crosshair, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -38,7 +38,7 @@ function SetupCard({ setup }: { setup: Setup }) {
   const navigate = useNavigate();
 
   return (
-    <motion.div
+    <m.div
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className="flex w-72 shrink-0 flex-col rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 transition-colors hover:border-[var(--border-secondary)]"
@@ -104,7 +104,7 @@ function SetupCard({ setup }: { setup: Setup }) {
           Plan Trade
         </Button>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

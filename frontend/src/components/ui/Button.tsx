@@ -1,5 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { tapScale } from "@/components/motion";
 
@@ -51,7 +51,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const isDisabled = disabled || loading;
 
     return (
-      <motion.button
+      <m.button
         ref={ref}
         disabled={isDisabled}
         whileTap={isDisabled ? undefined : tapScale}
@@ -73,7 +73,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         {children}
         {iconRight}
-      </motion.button>
+      </m.button>
     );
   },
 );

@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { TrendingUp, TrendingDown, Activity, BarChart3, ArrowUpDown } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import type { MarketIndex } from "@/types";
@@ -59,7 +59,7 @@ function IndexCard({ index }: { index: MarketIndex }) {
     : "shadow-rose-500/5";
 
   return (
-    <motion.div
+    <m.div
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className={cn(
@@ -97,7 +97,7 @@ function IndexCard({ index }: { index: MarketIndex }) {
           </span>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

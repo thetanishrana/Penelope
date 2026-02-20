@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Pagination, PageHeader, EmptyState } from "@/components/ui";
 import { useSetups } from "@/api/endpoints";
 import { useFilterStore } from "@/stores/filterStore";
@@ -12,7 +12,6 @@ import type { SetupType } from "@/types";
 
 export default function Discover() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [page, setPage] = useState(1);
 
   const {
     setupType,
@@ -21,6 +20,8 @@ export default function Discover() {
     priceRange,
     marketCapRange,
     scanDate,
+    page,
+    setPage,
   } = useFilterStore();
 
   // Build filter params for API
@@ -38,12 +39,6 @@ export default function Discover() {
 
   const scrollToTop = () =>
     document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
-
-  // Reset to page 1 and scroll up whenever any filter value changes
-  useEffect(() => {
-    setPage(1);
-    scrollToTop();
-  }, [setupType, sector, minConfidence, priceRange, marketCapRange, scanDate]);
 
   const { data, isLoading, error } = useSetups(filters);
 
@@ -93,7 +88,11 @@ export default function Discover() {
           <div className="fixed inset-0 z-50 lg:hidden">
             <div
               className="absolute inset-0 bg-black/50"
+              role="button"
+              tabIndex={0}
               onClick={() => setMobileFiltersOpen(false)}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setMobileFiltersOpen(false); }}
+              aria-label="Close filters"
             />
             <div className="absolute inset-y-0 left-0 w-80 overflow-y-auto bg-[var(--bg-primary)] p-4 border-r border-[var(--border-secondary)]">
               <div className="mb-4 flex items-center justify-between">
@@ -162,7 +161,7 @@ export default function Discover() {
             </div>
           ) : (
             <>
-              <motion.div
+              <m.div
                 key={filterKey}
                 variants={staggerContainer}
                 initial="initial"
@@ -171,11 +170,11 @@ export default function Discover() {
                 className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
               >
                 {setups.map((setup) => (
-                  <motion.div key={setup.id} variants={staggerItem}>
+                  <m.div key={setup.id} variants={staggerItem}>
                     <SetupCard setup={setup} />
-                  </motion.div>
+                  </m.div>
                 ))}
-              </motion.div>
+              </m.div>
 
               {/* Pagination */}
               {totalCount > setups.length && (

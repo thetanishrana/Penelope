@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useSectorSummary } from "@/api/endpoints";
 import { useFilterStore } from "@/stores/filterStore";
 import { cn } from "@/lib/utils";
@@ -92,7 +92,7 @@ export default function SectorHeatmap() {
           const isActive = activeSector === sector;
 
           return (
-            <motion.button
+            <m.button
               key={sector}
               onClick={() => handleSectorClick(sector)}
               whileHover={{ scale: 1.03 }}
@@ -110,7 +110,7 @@ export default function SectorHeatmap() {
               <span className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 {count} setup{count !== 1 ? "s" : ""}
               </span>
-            </motion.button>
+            </m.button>
           );
         })}
       </div>

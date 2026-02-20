@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn, formatNumber } from "@/lib/utils";
 import { Badge, Button, Modal, ConfidenceGauge } from "@/components/ui";
 import { SETUP_TYPE_LABELS, SETUP_TYPE_COLORS } from "@/lib/constants";
@@ -37,7 +37,7 @@ export default function RunCard({ run, onSelect, onDelete }: RunCardProps) {
 
   return (
     <>
-      <motion.div
+      <m.div
         whileHover={{ y: -2 }}
         transition={{ type: "spring", stiffness: 400, damping: 25 }}
         onClick={() => onSelect(run.id)}
@@ -134,7 +134,7 @@ export default function RunCard({ run, onSelect, onDelete }: RunCardProps) {
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
-      </motion.div>
+      </m.div>
 
       {/* Delete confirmation modal */}
       <Modal

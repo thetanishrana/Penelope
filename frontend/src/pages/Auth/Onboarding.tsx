@@ -44,15 +44,11 @@ export default function Onboarding() {
   }
 
   function handleNext() {
-    if (step < 2) {
-      setStep(step + 1);
-    }
+    setStep((prev) => Math.min(prev + 1, 2));
   }
 
   function handleBack() {
-    if (step > 0) {
-      setStep(step - 1);
-    }
+    setStep((prev) => Math.max(prev - 1, 0));
   }
 
   async function handleFinish() {
@@ -89,7 +85,7 @@ export default function Onboarding() {
           {STEPS.map((s, idx) => {
             const Icon = s.icon;
             return (
-              <div key={idx} className="flex items-center gap-3">
+              <div key={s.label} className="flex items-center gap-3">
                 <div
                   className={cn(
                     "flex h-10 w-10 items-center justify-center rounded-full transition-colors",
@@ -134,12 +130,13 @@ export default function Onboarding() {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
+                <label htmlFor="account-size" className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
                   Trading Account Value
                 </label>
                 <div className="relative">
                   <DollarSign className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-tertiary)]" />
                   <input
+                    id="account-size"
                     type="number"
                     min={0}
                     step={1000}
@@ -192,7 +189,7 @@ export default function Onboarding() {
 
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <label className="text-sm font-medium text-[var(--text-primary)]">
+                  <label htmlFor="risk-percent" className="text-sm font-medium text-[var(--text-primary)]">
                     Risk Percentage
                   </label>
                   <span className="text-2xl font-bold text-accent">
@@ -200,6 +197,7 @@ export default function Onboarding() {
                   </span>
                 </div>
                 <input
+                  id="risk-percent"
                   type="range"
                   min={0.5}
                   max={5}
