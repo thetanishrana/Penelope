@@ -1,5 +1,7 @@
 import type { SetupType, TradeStatus } from "@/types";
 
+export const DISCOVER_PAGE_SIZE = 20;
+
 export const SETUP_TYPE_LABELS: Record<SetupType, string> = {
   PULLBACK_MA: "Pullback MA",
   BREAKOUT: "Breakout",

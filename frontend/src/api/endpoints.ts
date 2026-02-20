@@ -2,6 +2,7 @@ import {
   useQuery,
   useMutation,
   useQueryClient,
+  keepPreviousData,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import apiClient from "./client";
@@ -255,6 +256,7 @@ export function useSetups(filters?: SetupFilters) {
       return data;
     },
     staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -270,7 +272,7 @@ export function useSetup(id: number) {
   });
 }
 
-export function useSetupChartData(id: number) {
+export function useSetupChartData(id: number, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.setups.chartData(id),
     queryFn: async () => {
@@ -281,7 +283,7 @@ export function useSetupChartData(id: number) {
     },
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
-    enabled: id > 0,
+    enabled: id > 0 && (options?.enabled ?? true),
   });
 }
 
@@ -294,6 +296,7 @@ export function useSectorSummary() {
       );
       return data;
     },
+    staleTime: 5 * 60 * 1000,
   });
 }
 
