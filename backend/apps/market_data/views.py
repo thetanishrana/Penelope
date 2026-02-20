@@ -128,11 +128,16 @@ class MarketIndicesView(APIView):
     """
     Fetch current market index data for S&P 500, NASDAQ, and VIX.
 
-    Responses are cached in Redis for 5 minutes to reduce external API calls.
+    Responses are cached in Redis for 5 minutes.  When yfinance is
+    unavailable, falls back to the last successful fetch (stale cache
+    with 24-hour TTL) so the frontend always shows closing data.
     """
 
     CACHE_KEY = "market_indices_data"
     CACHE_TIMEOUT = 300  # 5 minutes
+
+    STALE_CACHE_KEY = "market_indices_stale"
+    STALE_CACHE_TIMEOUT = 86400  # 24 hours
 
     INDEX_TICKERS = {
         "^GSPC": "S&P 500",
@@ -151,45 +156,55 @@ class MarketIndicesView(APIView):
             indices_data = []
             for symbol, name in self.INDEX_TICKERS.items():
                 ticker = yf.Ticker(symbol)
-                info = ticker.fast_info
+                hist = ticker.history(period="2d", timeout=10)
 
-                current_price = getattr(info, "last_price", None) or 0
-                previous_close = getattr(info, "previous_close", None) or 0
-
-                change = Decimal(str(current_price)) - Decimal(str(previous_close))
-                change_percent = (
-                    (change / Decimal(str(previous_close)) * Decimal("100")).quantize(
-                        Decimal("0.01")
-                    )
-                    if previous_close
-                    else Decimal("0")
-                )
-
-                indices_data.append(
-                    {
+                if hist is None or hist.empty or len(hist) < 1:
+                    indices_data.append({
                         "symbol": symbol,
                         "name": name,
-                        "price": Decimal(str(current_price)).quantize(Decimal("0.01")),
-                        "change": change.quantize(Decimal("0.01")),
-                        "change_percent": change_percent,
-                    }
-                )
+                        "price": Decimal("0"),
+                        "change": Decimal("0"),
+                        "change_percent": Decimal("0"),
+                    })
+                    continue
+
+                current_price = Decimal(str(float(hist["Close"].iloc[-1])))
+
+                if len(hist) >= 2:
+                    previous_close = Decimal(str(float(hist["Close"].iloc[-2])))
+                    change = current_price - previous_close
+                    change_percent = (
+                        (change / previous_close * Decimal("100")).quantize(Decimal("0.01"))
+                        if previous_close
+                        else Decimal("0")
+                    )
+                else:
+                    change = Decimal("0")
+                    change_percent = Decimal("0")
+
+                indices_data.append({
+                    "symbol": symbol,
+                    "name": name,
+                    "price": current_price.quantize(Decimal("0.01")),
+                    "change": change.quantize(Decimal("0.01")),
+                    "change_percent": change_percent,
+                })
 
             serializer = MarketIndexSerializer(indices_data, many=True)
             response_data = serializer.data
 
             cache.set(self.CACHE_KEY, response_data, self.CACHE_TIMEOUT)
+            cache.set(self.STALE_CACHE_KEY, response_data, self.STALE_CACHE_TIMEOUT)
 
             return Response(response_data)
 
-        except ImportError:
-            logger.error("yfinance is not installed.")
-            return Response(
-                {"error": {"code": "service_unavailable", "message": "Market data service unavailable."}},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
         except Exception:
-            logger.exception("Failed to fetch market index data.")
+            logger.exception("Failed to fetch live market index data, trying stale cache.")
+
+            stale = cache.get(self.STALE_CACHE_KEY)
+            if stale is not None:
+                return Response(stale)
+
             return Response(
                 {"error": {"code": "external_api_error", "message": "Failed to fetch market index data."}},
                 status=status.HTTP_502_BAD_GATEWAY,

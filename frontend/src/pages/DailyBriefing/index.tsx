@@ -1,12 +1,11 @@
-import { LayoutDashboard, AlertTriangle, Clock } from "lucide-react";
-import { format, formatDistanceToNowStrict } from "date-fns";
-import { AnimatePresence, motion } from "framer-motion";
+import { LayoutDashboard, AlertTriangle, RefreshCw } from "lucide-react";
+import { format } from "date-fns";
+import { motion } from "framer-motion";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useBriefing, useMarketIndices } from "@/api/endpoints";
 import { staggerContainer, staggerItem } from "@/components/motion";
-import { PageHeader } from "@/components/ui";
-import { useGuidanceStore } from "@/stores/guidanceStore";
-import GettingStartedHero from "@/components/guidance/GettingStartedHero";
+import { PageHeader, Button } from "@/components/ui";
+
 import MarketOverview from "./MarketOverview";
 import PortfolioStatus from "./PortfolioStatus";
 import ActionItems from "./ActionItems";
@@ -50,23 +49,45 @@ function SkeletonIndexCards() {
 }
 
 export default function DailyBriefing() {
-  const { heroDismissed } = useGuidanceStore();
   const {
     data: briefing,
     isLoading: briefingLoading,
     error: briefingError,
-    dataUpdatedAt,
+    refetch: refetchBriefing,
   } = useBriefing();
 
-  const { data: marketIndices, isLoading: indicesLoading } = useMarketIndices();
+  const {
+    data: marketIndices,
+    isLoading: indicesLoading,
+  } = useMarketIndices();
 
-  const isLoading = briefingLoading || indicesLoading;
+  // Build index display data: prefer live indices, fall back to briefing's cached market overview
+  const BRIEFING_INDEX_NAMES: Record<string, { symbol: string; name: string }> = {
+    sp500: { symbol: "^GSPC", name: "S&P 500" },
+    nasdaq: { symbol: "^IXIC", name: "NASDAQ Composite" },
+    vix: { symbol: "^VIX", name: "VIX" },
+  };
+
+  const displayIndices = (() => {
+    if (marketIndices && marketIndices.length > 0) return marketIndices;
+
+    const briefingIndices = briefing?.market_overview?.indices;
+    if (!briefingIndices) return [];
+
+    return Object.entries(briefingIndices)
+      .filter(([, data]) => data.current_price != null)
+      .map(([key, data]) => ({
+        symbol: BRIEFING_INDEX_NAMES[key]?.symbol ?? key,
+        name: BRIEFING_INDEX_NAMES[key]?.name ?? key,
+        price: data.current_price ?? 0,
+        change: data.daily_change ?? 0,
+        change_percent: data.daily_change_percent ?? 0,
+      }));
+  })();
 
   // Critical alerts (high-priority action items)
   const criticalAlerts =
     briefing?.action_items?.filter((item) => item.priority === "high") ?? [];
-
-  const hasPositions = (briefing?.portfolio_status?.open_positions ?? 0) > 0;
 
   if (briefingError) {
     return (
@@ -84,6 +105,15 @@ export default function DailyBriefing() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Please check your connection and try again.
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-4"
+            icon={<RefreshCw className="h-4 w-4" />}
+            onClick={() => refetchBriefing()}
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );
@@ -91,7 +121,7 @@ export default function DailyBriefing() {
 
   // Header action: always show P&L when portfolio_status exists
   const headerAction = (() => {
-    if (isLoading) return undefined;
+    if (briefingLoading) return undefined;
 
     if (briefing?.portfolio_status) {
       return (
@@ -129,25 +159,6 @@ export default function DailyBriefing() {
         />
       </motion.div>
 
-      {/* Last Updated */}
-      {!isLoading && dataUpdatedAt && (
-        <motion.div variants={staggerItem}>
-          <div className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
-            <Clock className="h-3.5 w-3.5" />
-            <span>Updated {formatDistanceToNowStrict(new Date(dataUpdatedAt), { addSuffix: true })}</span>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Getting Started Hero */}
-      {!heroDismissed && !isLoading && !hasPositions && (
-        <AnimatePresence>
-          <motion.div variants={staggerItem}>
-            <GettingStartedHero />
-          </motion.div>
-        </AnimatePresence>
-      )}
-
       {/* Critical Alerts Banner */}
       {criticalAlerts.length > 0 && (
         <motion.div variants={staggerItem}>
@@ -178,12 +189,11 @@ export default function DailyBriefing() {
 
       {/* Market Overview Row */}
       <motion.div variants={staggerItem} data-tour="market-overview">
-        {isLoading ? (
+        {indicesLoading && briefingLoading ? (
           <SkeletonIndexCards />
         ) : (
           <MarketOverview
-            indices={marketIndices ?? []}
-            vix={briefing?.market_overview?.vix ?? 0}
+            indices={displayIndices}
             marketBreadth={briefing?.market_overview?.market_breadth}
             trendStatus={briefing?.market_overview?.trend_status}
           />
@@ -193,7 +203,7 @@ export default function DailyBriefing() {
       {/* Two-column Layout: Portfolio Status + Action Items */}
       <motion.div variants={staggerItem}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          {isLoading ? (
+          {briefingLoading ? (
             <>
               <SkeletonCard />
               <SkeletonCard />
@@ -208,7 +218,7 @@ export default function DailyBriefing() {
       </motion.div>
 
       {/* Weekly Performance Summary */}
-      {!isLoading && briefing?.weekly_performance && briefing.weekly_performance.closed_trades_count > 0 && (
+      {!briefingLoading && briefing?.weekly_performance && briefing.weekly_performance.closed_trades_count > 0 && (
         <motion.div variants={staggerItem}>
           <WeeklyPerformance summary={briefing.weekly_performance} />
         </motion.div>
@@ -216,7 +226,7 @@ export default function DailyBriefing() {
 
       {/* Top Setups Row */}
       <motion.div variants={staggerItem} data-tour="top-setups">
-        {isLoading ? (
+        {briefingLoading ? (
           <SkeletonCard className="h-64" />
         ) : (
           <TopSetups setups={briefing?.top_setups ?? []} />
@@ -225,7 +235,7 @@ export default function DailyBriefing() {
 
       {/* Catalysts */}
       <motion.div variants={staggerItem}>
-        {isLoading ? (
+        {briefingLoading ? (
           <SkeletonCard />
         ) : (
           <CatalystCalendar catalysts={briefing?.catalysts ?? []} />

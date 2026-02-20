@@ -190,7 +190,7 @@ def _fetch_index_data(symbol: str) -> dict[str, Any]:
     """
     try:
         ticker = yf.Ticker(symbol)
-        hist = ticker.history(period="2d")
+        hist = ticker.history(period="2d", timeout=10)
 
         if hist is None or hist.empty or len(hist) < 1:
             logger.warning("No history data for %s.", symbol)

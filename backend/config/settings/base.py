@@ -25,6 +25,9 @@ env = environ.Env(
 
 # Read .env file if it exists
 env_file = BASE_DIR / ".env"
+if not env_file.is_file():
+    # Fallback to project root .env (for local dev outside Docker)
+    env_file = BASE_DIR.parent / ".env"
 if env_file.is_file():
     environ.Env.read_env(str(env_file))
 

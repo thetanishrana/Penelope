@@ -93,7 +93,7 @@ function ActionItemCard({ item }: { item: ActionItem }) {
 
   function handleAction() {
     if (config.action === "Plan Trade" && item.ticker) {
-      navigate({ to: "/trade-planner" });
+      navigate({ to: "/trade-planner", search: { ticker: item.ticker } });
     } else if (config.action === "Close Position") {
       navigate({ to: "/portfolio" });
     } else {
@@ -165,7 +165,6 @@ export default function ActionItems({ items }: ActionItemsProps) {
           </h3>
         </div>
         <EmptyState
-          compact
           icon={CircleCheck}
           accent="emerald"
           title="All caught up"
@@ -184,9 +183,11 @@ export default function ActionItems({ items }: ActionItemsProps) {
             Action Items
           </h3>
         </div>
-        <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
-          {sorted.filter((i) => i.priority === "high").length} urgent
-        </span>
+        {sorted.filter((i) => i.priority === "high").length > 0 && (
+          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
+            {sorted.filter((i) => i.priority === "high").length} urgent
+          </span>
+        )}
       </div>
       <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
         {sorted.map((item, idx) => (
