@@ -8,21 +8,34 @@ import {
   AlertTriangle,
   StickyNote,
   FlaskConical,
+  Calendar,
+  Eye,
 } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
 import { useRiskSummary } from "@/api/endpoints";
 import { useTradePlanSave } from "@/hooks/useTradePlanSave";
 import { AnimatedNumber, Button } from "@/components/ui";
+import UpcomingCatalysts from "./UpcomingCatalysts";
 import type { Setup } from "@/types";
 
 interface FloatingSummaryProps {
   setup: Setup | null;
+  planId: number | null;
+  planStatus: string | null;
 }
 
 type CardState = "hidden" | "badge" | "expanded" | "minimized";
 
-export default function FloatingSummary({ setup }: FloatingSummaryProps) {
+const READ_ONLY_STATUSES = ["CLOSED_WIN", "CLOSED_LOSS", "ACTIVE"];
+
+const STATUS_LABELS: Record<string, string> = {
+  CLOSED_WIN: "Closed (Win)",
+  CLOSED_LOSS: "Closed (Loss)",
+  ACTIVE: "Active",
+};
+
+export default function FloatingSummary({ setup, planId, planStatus }: FloatingSummaryProps) {
   const {
     entryPrice,
     stopLoss,
@@ -39,10 +52,13 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
   } = useTradeFormStore();
 
   const { data: riskSummary } = useRiskSummary();
-  const { save, isSaving } = useTradePlanSave(setup);
+  const { save, isSaving } = useTradePlanSave(setup, planId);
 
   const [showNotes, setShowNotes] = useState(false);
+  const [showCatalysts, setShowCatalysts] = useState(false);
   const [manualMinimize, setManualMinimize] = useState(false);
+
+  const isReadOnly = planStatus != null && READ_ONLY_STATUSES.includes(planStatus);
 
   // Determine card state
   const levelsSet = [entryPrice > 0, stopLoss > 0, targetPrice > 0].filter(Boolean).length;
@@ -83,6 +99,17 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
   }
 
   const canSave = selectedStock && entryPrice > 0 && stopLoss > 0 && shares > 0;
+
+  // Save hint for disabled state
+  const saveHint = !selectedStock
+    ? "Select a stock first"
+    : entryPrice <= 0
+      ? "Set an entry price"
+      : stopLoss <= 0
+        ? "Set a stop loss"
+        : shares <= 0
+          ? "Account too small for this risk level"
+          : null;
 
   const rrColor = riskReward >= 2 ? "text-emerald-500" : riskReward >= 1 ? "text-amber-500" : "text-rose-500";
 
@@ -204,7 +231,8 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
                   step="100"
                   value={accountSize || ""}
                   onChange={(e) => setField("accountSize", parseFloat(e.target.value) || 0)}
-                  className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 font-data text-xs text-[var(--text-primary)] focus:border-accent focus:outline-none"
+                  disabled={isReadOnly}
+                  className="w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1 font-data text-xs text-[var(--text-primary)] focus:border-accent focus:outline-none disabled:opacity-50"
                 />
               </div>
               <div>
@@ -219,6 +247,7 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
                   step={0.1}
                   value={riskPercent}
                   onChange={(e) => setField("riskPercent", parseFloat(e.target.value))}
+                  disabled={isReadOnly}
                   className="w-full accent-accent"
                 />
               </div>
@@ -304,42 +333,93 @@ export default function FloatingSummary({ setup }: FloatingSummaryProps) {
                     <textarea
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
+                      readOnly={isReadOnly}
                       rows={2}
                       placeholder="Trade rationale..."
-                      className="mt-1 w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none"
+                      className="mt-1 w-full rounded-md border border-[var(--border-primary)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none read-only:opacity-60"
                     />
                   </m.div>
                 )}
               </AnimatePresence>
             </div>
+
+            {/* Catalysts (collapsible) */}
+            {selectedStock?.ticker && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowCatalysts(!showCatalysts)}
+                  className="flex items-center gap-1 text-[10px] font-medium uppercase text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+                >
+                  <Calendar className="h-3 w-3" />
+                  Catalysts
+                  <m.span
+                    className="block"
+                    animate={{ rotate: showCatalysts ? 180 : 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <ChevronDown className="h-3 w-3" />
+                  </m.span>
+                </button>
+                <AnimatePresence>
+                  {showCatalysts && (
+                    <m.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.15 }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-1">
+                        <UpcomingCatalysts ticker={selectedStock.ticker} />
+                      </div>
+                    </m.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
 
           {/* Footer buttons */}
           <div className="space-y-2 border-t border-[var(--border-primary)] px-4 py-2.5">
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                fullWidth
-                size="sm"
-                icon={<Save className="h-3.5 w-3.5" />}
-                loading={isSaving}
-                disabled={!canSave}
-                onClick={() => save(false)}
-              >
-                Save Plan
-              </Button>
-              <Button
-                variant="primary"
-                fullWidth
-                size="sm"
-                icon={<Play className="h-3.5 w-3.5" />}
-                loading={isSaving}
-                disabled={!canSave}
-                onClick={() => save(true)}
-              >
-                Save & Activate
-              </Button>
-            </div>
+            {isReadOnly ? (
+              <div className="flex items-center justify-center gap-2 rounded-md bg-[var(--bg-tertiary)] py-2 text-sm text-[var(--text-secondary)]">
+                <Eye className="h-4 w-4" />
+                Viewing {STATUS_LABELS[planStatus!] ?? planStatus} plan
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    size="sm"
+                    icon={<Save className="h-3.5 w-3.5" />}
+                    loading={isSaving}
+                    disabled={!canSave}
+                    onClick={() => save(false)}
+                  >
+                    {planId ? "Update Plan" : "Save Plan"}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    fullWidth
+                    size="sm"
+                    icon={<Play className="h-3.5 w-3.5" />}
+                    loading={isSaving}
+                    disabled={!canSave}
+                    onClick={() => save(true)}
+                  >
+                    Save & Activate
+                  </Button>
+                </div>
+                {!canSave && saveHint && (
+                  <p className="text-center text-[10px] text-[var(--text-tertiary)]">
+                    {saveHint}
+                  </p>
+                )}
+              </>
+            )}
             {setup && (
               <Link
                 to="/backtest"
