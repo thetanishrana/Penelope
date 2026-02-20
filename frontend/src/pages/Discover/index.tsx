@@ -1,62 +1,60 @@
 import { useState } from "react";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
+import { Search, SlidersHorizontal, X, RefreshCw } from "lucide-react";
 import { m } from "framer-motion";
-import { Pagination, PageHeader, EmptyState } from "@/components/ui";
+import { Pagination, PageHeader, EmptyState, Button } from "@/components/ui";
 import { useSetups } from "@/api/endpoints";
-import { useFilterStore } from "@/stores/filterStore";
+import { DISCOVER_PAGE_SIZE } from "@/lib/constants";
 import { staggerContainer, staggerItem } from "@/components/motion";
+import { Route } from "@/routes/_authenticated/discover/index";
 import SetupFilters from "./SetupFilters";
 import SetupCard from "./SetupCard";
 import SectorHeatmap from "./SectorHeatmap";
-import type { SetupType } from "@/types";
+import type { SetupType, SetupFilters as SetupFiltersType } from "@/types";
 
 export default function Discover() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const navigate = useNavigate({ from: Route.fullPath });
+  const search = Route.useSearch();
 
-  const {
-    setupType,
-    sector,
-    minConfidence,
-    priceRange,
-    marketCapRange,
-    scanDate,
-    page,
-    setPage,
-  } = useFilterStore();
+  const page = search.page ?? 1;
+  const setupTypeArr: SetupType[] = search.setupType
+    ? (search.setupType.split(",") as SetupType[])
+    : [];
 
   // Build filter params for API
-  const filters = {
-    setup_type:
-      setupType.length > 0 ? (setupType as SetupType[]) : undefined,
-    sector: sector || undefined,
-    min_confidence: minConfidence > 0 ? minConfidence : undefined,
-    min_price: priceRange[0] > 0 ? priceRange[0] : undefined,
-    max_price: priceRange[1] < 10000 ? priceRange[1] : undefined,
-    market_cap: marketCapRange || undefined,
-    scan_date: scanDate || undefined,
+  const filters: SetupFiltersType = {
+    setup_type: setupTypeArr.length > 0 ? setupTypeArr : undefined,
+    sector: search.sector || undefined,
+    min_confidence: search.minConfidence && search.minConfidence > 0 ? search.minConfidence : undefined,
+    min_price: search.minPrice && search.minPrice > 0 ? search.minPrice : undefined,
+    max_price: search.maxPrice && search.maxPrice < 10000 ? search.maxPrice : undefined,
+    market_cap: search.marketCap || undefined,
+    scan_date: search.scanDate || undefined,
+    ordering: search.ordering || undefined,
     page,
   };
 
   const scrollToTop = () =>
     document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
 
-  const { data, isLoading, error } = useSetups(filters);
+  const { data, isLoading, isPlaceholderData, error, refetch } = useSetups(filters);
 
   const setups = data?.results ?? [];
   const totalCount = data?.count ?? 0;
 
-  // Force grid remount on filter change so Framer Motion re-runs stagger animation
-  const filterKey = JSON.stringify(filters);
+  // Exclude page from filterKey so pagination doesn't trigger full grid remount/stagger
+  const filterKey = JSON.stringify({ ...filters, page: undefined });
 
   function handlePageChange(newPage: number) {
-    setPage(newPage);
+    navigate({ search: (prev) => ({ ...prev, page: newPage === 1 ? undefined : newPage }) });
     scrollToTop();
   }
 
   return (
     <div>
       {/* Page Header */}
-      <div className="sticky top-0 z-10 -mx-6 bg-[var(--bg-primary)] px-6 pb-4 flex items-center justify-between">
+      <div className="mb-4 flex items-center justify-between">
         <PageHeader
           icon={<Search className="h-8 w-8" />}
           title="Discover Setups"
@@ -77,7 +75,7 @@ export default function Discover() {
       <div className="flex gap-3">
         {/* Sidebar - Desktop */}
         <aside className="hidden w-[250px] shrink-0 lg:block">
-          <div className="sticky top-14 space-y-4 max-h-[calc(100vh-5rem)] overflow-y-auto">
+          <div className="space-y-4">
             <SetupFilters />
             <SectorHeatmap />
           </div>
@@ -149,6 +147,15 @@ export default function Discover() {
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 Please check your connection and try again.
               </p>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={<RefreshCw className="h-4 w-4" />}
+                onClick={() => refetch()}
+                className="mt-3"
+              >
+                Retry
+              </Button>
             </div>
           ) : setups.length === 0 ? (
             <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
@@ -156,7 +163,7 @@ export default function Discover() {
                 icon={Search}
                 title="No setups match your filters"
                 description="Try adjusting your filter criteria or resetting them."
-                action={{ label: "Reset Filters", onClick: () => useFilterStore.getState().resetFilters() }}
+                action={{ label: "Reset Filters", onClick: () => navigate({ search: {} }) }}
               />
             </div>
           ) : (
@@ -167,7 +174,7 @@ export default function Discover() {
                 initial="initial"
                 animate="animate"
                 data-tour="setup-grid"
-                className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"
+                className={`grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 transition-opacity ${isPlaceholderData ? "opacity-60 pointer-events-none" : ""}`}
               >
                 {setups.map((setup) => (
                   <m.div key={setup.id} variants={staggerItem}>
@@ -181,7 +188,7 @@ export default function Discover() {
                 <div className="mt-6">
                   <Pagination
                     page={page}
-                    totalPages={Math.ceil(totalCount / 20)}
+                    totalPages={Math.ceil(totalCount / DISCOVER_PAGE_SIZE)}
                     onPageChange={handlePageChange}
                   />
                 </div>

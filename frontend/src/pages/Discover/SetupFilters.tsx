@@ -1,7 +1,9 @@
+import { useNavigate } from "@tanstack/react-router";
 import { RotateCcw } from "lucide-react";
 
 import { Select, InfoTip } from "@/components/ui";
-import { useFilterStore } from "@/stores/filterStore";
+import { Route } from "@/routes/_authenticated/discover/index";
+import type { DiscoverSearch } from "@/routes/_authenticated/discover/index";
 import type { SetupType } from "@/types";
 
 const SETUP_TYPES: { value: SetupType; label: string }[] = [
@@ -36,26 +38,36 @@ const MARKET_CAP_OPTIONS = [
 ];
 
 export default function SetupFilters() {
-  const {
-    setupType,
-    sector,
-    minConfidence,
-    priceRange,
-    marketCapRange,
-    scanDate,
-    setFilter,
-    resetFilters,
-  } = useFilterStore();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+
+  const setupTypeArr: SetupType[] = search.setupType
+    ? (search.setupType.split(",") as SetupType[])
+    : [];
+  const sector = search.sector ?? "";
+  const minConfidence = search.minConfidence ?? 0;
+  const minPrice = search.minPrice ?? 0;
+  const maxPrice = search.maxPrice ?? 10000;
+  const marketCap = search.marketCap ?? "";
+  const scanDate = search.scanDate ?? "";
+
+  function updateFilter(updates: Partial<DiscoverSearch>) {
+    navigate({ search: (prev) => ({ ...prev, ...updates, page: undefined }) });
+  }
+
+  function resetFilters() {
+    navigate({ search: {} });
+  }
 
   function handleSetupTypeToggle(type: string) {
-    const current = [...setupType];
-    const idx = current.indexOf(type);
+    const current = [...setupTypeArr];
+    const idx = current.indexOf(type as SetupType);
     if (idx > -1) {
       current.splice(idx, 1);
     } else {
-      current.push(type);
+      current.push(type as SetupType);
     }
-    setFilter("setupType", current);
+    updateFilter({ setupType: current.length > 0 ? current.join(",") : undefined });
   }
 
   return (
@@ -86,7 +98,7 @@ export default function SetupFilters() {
             >
               <input
                 type="checkbox"
-                checked={setupType.includes(type.value)}
+                checked={setupTypeArr.includes(type.value)}
                 onChange={() => handleSetupTypeToggle(type.value)}
                 className="h-4 w-4 rounded border-[var(--border-primary)] bg-[var(--bg-primary)] text-accent focus:ring-accent focus:ring-offset-0"
               />
@@ -106,7 +118,7 @@ export default function SetupFilters() {
           ...SECTORS.map((s) => ({ value: s, label: s })),
         ]}
         value={sector}
-        onChange={(e) => setFilter("sector", e.target.value)}
+        onChange={(e) => updateFilter({ sector: e.target.value || undefined })}
       />
 
       {/* Min Confidence Slider */}
@@ -124,7 +136,7 @@ export default function SetupFilters() {
           step={5}
           value={minConfidence}
           onChange={(e) =>
-            setFilter("minConfidence", parseInt(e.target.value, 10))
+            updateFilter({ minConfidence: parseInt(e.target.value, 10) || undefined })
           }
           className="w-full accent-accent"
         />
@@ -145,12 +157,9 @@ export default function SetupFilters() {
             type="number"
             min={0}
             placeholder="Min"
-            value={priceRange[0] || ""}
+            value={minPrice || ""}
             onChange={(e) =>
-              setFilter("priceRange", [
-                parseFloat(e.target.value) || 0,
-                priceRange[1],
-              ])
+              updateFilter({ minPrice: parseFloat(e.target.value) || undefined })
             }
             className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
@@ -159,12 +168,9 @@ export default function SetupFilters() {
             type="number"
             min={0}
             placeholder="Max"
-            value={priceRange[1] === 10000 ? "" : priceRange[1]}
+            value={maxPrice === 10000 ? "" : maxPrice}
             onChange={(e) =>
-              setFilter("priceRange", [
-                priceRange[0],
-                parseFloat(e.target.value) || 10000,
-              ])
+              updateFilter({ maxPrice: parseFloat(e.target.value) || undefined })
             }
             className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
@@ -175,8 +181,8 @@ export default function SetupFilters() {
       <Select
         label="Market Cap"
         options={MARKET_CAP_OPTIONS}
-        value={marketCapRange}
-        onChange={(e) => setFilter("marketCapRange", e.target.value)}
+        value={marketCap}
+        onChange={(e) => updateFilter({ marketCap: e.target.value || undefined })}
       />
 
       {/* Scan Date */}
@@ -188,7 +194,7 @@ export default function SetupFilters() {
           id="scan-date"
           type="date"
           value={scanDate}
-          onChange={(e) => setFilter("scanDate", e.target.value)}
+          onChange={(e) => updateFilter({ scanDate: e.target.value || undefined })}
           className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
         />
       </div>

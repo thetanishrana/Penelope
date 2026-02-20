@@ -7,6 +7,7 @@ import {
   TrendingUp,
   Target,
   Award,
+  RefreshCw,
 } from "lucide-react";
 import { cn, formatCurrency, formatCompactNumber } from "@/lib/utils";
 import { Button } from "@/components/ui";
@@ -61,7 +62,7 @@ export default function SetupDetailPage() {
   const navigate = useNavigate();
   const id = Number(setupId);
 
-  const { data: setup, isLoading, error } = useSetup(id);
+  const { data: setup, isLoading, error, refetch } = useSetup(id);
   const { data: chartData, isLoading: chartLoading } = useSetupChartData(id);
 
   const bars = (chartData ?? []).map((bar) => ({
@@ -103,6 +104,15 @@ export default function SetupDetailPage() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             This setup may have been removed or doesn't exist.
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<RefreshCw className="h-4 w-4" />}
+            onClick={() => refetch()}
+            className="mt-3"
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );
