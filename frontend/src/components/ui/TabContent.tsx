@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { tabContentVariants } from "@/components/motion";
 
 interface TabContentProps {
@@ -10,7 +10,7 @@ interface TabContentProps {
 export default function TabContent({ value, children }: TabContentProps) {
   return (
     <AnimatePresence mode="wait">
-      <motion.div
+      <m.div
         key={value}
         variants={tabContentVariants}
         initial="initial"
@@ -18,7 +18,7 @@ export default function TabContent({ value, children }: TabContentProps) {
         exit="exit"
       >
         {children}
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   );
 }

@@ -50,15 +50,19 @@ export default function WatchlistStockDetail() {
     (i) => i.stock.ticker.toUpperCase() === ticker.toUpperCase(),
   );
 
-  const [alertAbove, setAlertAbove] = useState("");
-  const [alertBelow, setAlertBelow] = useState("");
-  const [alertsInitialized, setAlertsInitialized] = useState(false);
+  const [alerts, setAlerts] = useState<{ above: string; below: string; initialized: boolean }>({
+    above: "",
+    below: "",
+    initialized: false,
+  });
 
   // Initialize alert values once watchlistItem is available
-  if (watchlistItem && !alertsInitialized) {
-    setAlertAbove(watchlistItem.alert_price_above?.toString() ?? "");
-    setAlertBelow(watchlistItem.alert_price_below?.toString() ?? "");
-    setAlertsInitialized(true);
+  if (watchlistItem && !alerts.initialized) {
+    setAlerts({
+      above: watchlistItem.alert_price_above?.toString() ?? "",
+      below: watchlistItem.alert_price_below?.toString() ?? "",
+      initialized: true,
+    });
   }
 
   const bars = (barsData ?? []).map((bar) => ({
@@ -80,8 +84,8 @@ export default function WatchlistStockDetail() {
       {
         watchlist_id: numericWatchlistId,
         stock_id: watchlistItem.stock.id,
-        alert_price_above: alertAbove ? parseFloat(alertAbove) : null,
-        alert_price_below: alertBelow ? parseFloat(alertBelow) : null,
+        alert_price_above: alerts.above ? parseFloat(alerts.above) : null,
+        alert_price_below: alerts.below ? parseFloat(alerts.below) : null,
       },
       {
         onSuccess: () => {
@@ -336,16 +340,16 @@ export default function WatchlistStockDetail() {
                 label="Alert Above"
                 type="number"
                 step="0.01"
-                value={alertAbove}
-                onChange={(e) => setAlertAbove(e.target.value)}
+                value={alerts.above}
+                onChange={(e) => setAlerts((prev) => ({ ...prev, above: e.target.value }))}
                 placeholder="0.00"
               />
               <Input
                 label="Alert Below"
                 type="number"
                 step="0.01"
-                value={alertBelow}
-                onChange={(e) => setAlertBelow(e.target.value)}
+                value={alerts.below}
+                onChange={(e) => setAlerts((prev) => ({ ...prev, below: e.target.value }))}
                 placeholder="0.00"
               />
               <Button

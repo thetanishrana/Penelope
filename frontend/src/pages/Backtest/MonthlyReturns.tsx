@@ -79,7 +79,7 @@ export default function MonthlyReturns({ data }: MonthlyReturnsProps) {
                     const pnl = monthMap[monthNum];
                     return (
                       <td
-                        key={i}
+                        key={monthNum}
                         className={cn(
                           "rounded-sm py-1.5 text-center font-data",
                           pnl == null

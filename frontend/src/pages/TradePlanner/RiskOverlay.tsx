@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { AlertTriangle, X, ShieldAlert } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useRiskSummary } from "@/api/endpoints";
@@ -93,7 +93,7 @@ export default function RiskOverlay() {
   if (visibleWarnings.length === 0) return null;
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
@@ -107,7 +107,7 @@ export default function RiskOverlay() {
       </div>
       <AnimatePresence>
         {visibleWarnings.map((warning) => (
-          <motion.div
+          <m.div
             key={warning.key}
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -144,9 +144,9 @@ export default function RiskOverlay() {
             >
               <X className="h-3 w-3" />
             </button>
-          </motion.div>
+          </m.div>
         ))}
       </AnimatePresence>
-    </motion.div>
+    </m.div>
   );
 }

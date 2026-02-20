@@ -484,6 +484,74 @@ class TestTradePlanViewSet:
         assert TradePlan.objects.filter(user=user, setup=setup).exists()
 
     @pytest.mark.django_db
+    def test_create_with_setup_id(self, auth_client, user):
+        """POST with setup_id associates the setup but uses user-provided levels."""
+        stock = StockFactory(ticker="SID1")
+        setup = SetupFactory(
+            stock=stock,
+            suggested_entry=Decimal("100.0000"),
+            suggested_stop=Decimal("95.0000"),
+            suggested_target=Decimal("110.0000"),
+        )
+
+        response = auth_client.post(
+            self.TRADES_URL,
+            {
+                "stock_ticker": "SID1",
+                "entry_price": "102.0000",
+                "stop_loss": "97.0000",
+                "target_price": "115.0000",
+                "setup_id": setup.pk,
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_201_CREATED
+        plan = TradePlan.objects.get(user=user, setup=setup)
+        assert plan.setup == setup
+        # User-provided levels, not setup's original values
+        assert plan.entry_price == Decimal("102.0000")
+        assert plan.stop_loss == Decimal("97.0000")
+        assert plan.target_price == Decimal("115.0000")
+
+    @pytest.mark.django_db
+    def test_create_with_invalid_setup_id(self, auth_client, user):
+        """POST with nonexistent setup_id returns 400."""
+        StockFactory(ticker="SID2")
+        response = auth_client.post(
+            self.TRADES_URL,
+            {
+                "stock_ticker": "SID2",
+                "entry_price": "50.0000",
+                "stop_loss": "48.0000",
+                "target_price": "54.0000",
+                "setup_id": 99999,
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_400_BAD_REQUEST
+
+    @pytest.mark.django_db
+    def test_create_with_risk_percent(self, auth_client, user):
+        """POST with custom risk_percent uses it instead of user default."""
+        stock = StockFactory(ticker="RP1")
+        response = auth_client.post(
+            self.TRADES_URL,
+            {
+                "stock_ticker": "RP1",
+                "entry_price": "50.0000",
+                "stop_loss": "48.0000",
+                "target_price": "54.0000",
+                "risk_percent": "2.00",
+            },
+            format="json",
+        )
+        assert response.status_code == http_status.HTTP_201_CREATED
+        plan = TradePlan.objects.get(user=user, stock=stock)
+        # 2% of $10,000 = $200 max risk, $2/share risk => 100 shares
+        assert plan.shares == 100
+        assert plan.risk_amount == Decimal("200.00")
+
+    @pytest.mark.django_db
     def test_risk_summary_endpoint(self, auth_client, user):
         """GET /risk-summary/ returns risk metrics."""
         response = auth_client.get(f"{self.TRADES_URL}risk-summary/")

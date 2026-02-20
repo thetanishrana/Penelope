@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { panelVariants, overlayVariants } from "@/components/motion";
 import { Button } from "@/components/ui";
 import type { TourStep } from "@/lib/tourSteps";
@@ -90,7 +90,7 @@ export default function TourSpotlight({
   return (
     <AnimatePresence>
       {/* SVG Overlay with cutout */}
-      <motion.div
+      <m.div
         key="spotlight-overlay"
         variants={overlayVariants}
         initial="initial"
@@ -126,7 +126,7 @@ export default function TourSpotlight({
         </svg>
 
         {/* Popover card */}
-        <motion.div
+        <m.div
           key={`popover-${stepIndex}`}
           variants={panelVariants}
           initial="initial"
@@ -169,8 +169,8 @@ export default function TourSpotlight({
               </Button>
             </div>
           </div>
-        </motion.div>
-      </motion.div>
+        </m.div>
+      </m.div>
     </AnimatePresence>
   );
 }

@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn } from "../../lib/utils";
 
 /* ─── Types ─── */
@@ -90,6 +90,10 @@ function RowSkeleton({ className }: { className?: string }) {
 
 /* ─── Chart Skeleton ─── */
 
+const CHART_SKELETON_HEIGHTS = Array.from({ length: 40 }, (_, i) =>
+  20 + Math.sin(i * 0.4) * 30 + (((Math.sin(i * 127.1) * 43758.5453) % 1 + 1) % 1) * 40,
+);
+
 function ChartSkeleton({ className }: { className?: string }) {
   return (
     <div
@@ -110,13 +114,11 @@ function ChartSkeleton({ className }: { className?: string }) {
 
       {/* Chart area with simulated bar shapes */}
       <div className="relative h-64 flex items-end gap-px">
-        {Array.from({ length: 40 }).map((_, i) => (
+        {CHART_SKELETON_HEIGHTS.map((h, i) => (
           <ShimmerBlock
             key={i}
             className="flex-1"
-            style={{
-              height: `${20 + Math.sin(i * 0.4) * 30 + Math.random() * 40}%`,
-            }}
+            style={{ height: `${h}%` }}
           />
         ))}
       </div>
@@ -165,14 +167,14 @@ export default function LoadingSkeleton({
   return (
     <div className="space-y-2">
       {Array.from({ length: count }).map((_, i) => (
-        <motion.div
+        <m.div
           key={i}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: i * 0.1, duration: 0.3 }}
         >
           <SkeletonComponent className={className} />
-        </motion.div>
+        </m.div>
       ))}
     </div>
   );

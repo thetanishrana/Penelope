@@ -1,5 +1,5 @@
 import { Check, ListChecks } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
 import type { SetupType } from "@/types";
@@ -31,7 +31,7 @@ export default function SetupTypeGrid({
     <div className="grid grid-cols-2 gap-2">
       {/* Select All toggle */}
       {onSelectAll && (
-        <motion.button
+        <m.button
           type="button"
           whileHover={{ y: -1 }}
           transition={{ type: "spring", stiffness: 400, damping: 25 }}
@@ -56,13 +56,13 @@ export default function SetupTypeGrid({
               allSelected ? "text-accent" : "text-[var(--text-tertiary)]",
             )}
           />
-        </motion.button>
+        </m.button>
       )}
 
       {SETUP_TYPES.map((type) => {
         const isSelected = selected.includes(type);
         return (
-          <motion.button
+          <m.button
             key={type}
             type="button"
             whileHover={{ y: -1 }}
@@ -86,17 +86,17 @@ export default function SetupTypeGrid({
             </span>
             <AnimatePresence>
               {isSelected && (
-                <motion.span
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  exit={{ scale: 0 }}
+                <m.span
+                  initial={{ scale: 0.8, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.8, opacity: 0 }}
                   transition={{ type: "spring", stiffness: 500, damping: 25 }}
                 >
                   <Check className="h-3.5 w-3.5 text-accent" />
-                </motion.span>
+                </m.span>
               )}
             </AnimatePresence>
-          </motion.button>
+          </m.button>
         );
       })}
     </div>

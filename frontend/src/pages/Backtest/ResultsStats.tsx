@@ -12,7 +12,7 @@ import {
   RefreshCw,
   Eye,
 } from "lucide-react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn, formatNumber } from "@/lib/utils";
 import { StatCard, ConfidenceGauge } from "@/components/ui";
 import { staggerContainer, staggerItem } from "@/components/motion";
@@ -144,14 +144,14 @@ export default function ResultsStats({ run }: ResultsStatsProps) {
   return (
     <div className="space-y-3">
       {/* Primary row */}
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"
       >
         {primaryStats.map((stat) => (
-          <motion.div
+          <m.div
             key={stat.label}
             variants={staggerItem}
             whileHover={{ y: -2 }}
@@ -178,19 +178,19 @@ export default function ResultsStats({ run }: ResultsStatsProps) {
                 valueColor={stat.text}
               />
             )}
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
 
       {/* Secondary row */}
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6"
       >
         {secondaryStats.map((stat) => (
-          <motion.div
+          <m.div
             key={stat.label}
             variants={staggerItem}
             whileHover={{ y: -2 }}
@@ -208,9 +208,9 @@ export default function ResultsStats({ run }: ResultsStatsProps) {
                 </p>
               </div>
             </div>
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

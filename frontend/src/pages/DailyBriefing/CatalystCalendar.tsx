@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { format, parseISO, isToday, isTomorrow, addDays, isSameDay } from "date-fns";
 import { Calendar, Megaphone, BarChart3, FileText, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -122,7 +122,7 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
             </div>
 
             {/* Events */}
-            <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-2">
+            <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-2">
               {events.map((catalyst) => {
                 const config =
                   (CATALYST_TYPE_CONFIG[catalyst.catalyst_type] ??
@@ -130,7 +130,7 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
                 const Icon = config.icon;
 
                 return (
-                  <motion.div
+                  <m.div
                     key={catalyst.id}
                     variants={staggerItem}
                     className="flex items-start gap-3 rounded-lg border border-[var(--border-primary)] p-3 transition-colors hover:bg-[var(--bg-tertiary)]"
@@ -167,10 +167,10 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
                     <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
                       {format(parseISO(catalyst.event_date), "h:mm a")}
                     </span>
-                  </motion.div>
+                  </m.div>
                 );
               })}
-            </motion.div>
+            </m.div>
           </div>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Eye, Plus } from "lucide-react";
 import {
   useWatchlists,
@@ -21,20 +21,11 @@ export default function Watchlists() {
   const watchlists = useMemo(() => data?.results ?? [], [data?.results]);
 
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [showRenameModal, setShowRenameModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [openModal, setOpenModal] = useState<"create" | "rename" | "delete" | null>(null);
   const [nameInput, setNameInput] = useState("");
 
-  // Auto-select the first watchlist if none selected
-  useEffect(() => {
-    const first = watchlists[0];
-    if (selectedId === null && first) {
-      setSelectedId(first.id);
-    }
-  }, [watchlists, selectedId]);
-
-  const selectedWatchlist = watchlists.find((w) => w.id === selectedId) ?? null;
+  const effectiveId = selectedId ?? watchlists[0]?.id ?? null;
+  const selectedWatchlist = watchlists.find((w) => w.id === effectiveId) ?? null;
 
   function handleCreate() {
     if (!nameInput.trim()) return;
@@ -43,7 +34,7 @@ export default function Watchlists() {
       {
         onSuccess: (created) => {
           setNameInput("");
-          setShowCreateModal(false);
+          setOpenModal(null);
           setSelectedId(created.id);
           useToastStore.getState().addToast("success", `Created "${created.name}"`);
         },
@@ -61,7 +52,7 @@ export default function Watchlists() {
       {
         onSuccess: () => {
           setNameInput("");
-          setShowRenameModal(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", "Watchlist renamed");
         },
         onError: () => {
@@ -75,7 +66,7 @@ export default function Watchlists() {
     if (!selectedId) return;
     deleteWatchlist.mutate(selectedId, {
       onSuccess: () => {
-        setShowDeleteModal(false);
+        setOpenModal(null);
         setSelectedId(null);
         useToastStore.getState().addToast("success", "Watchlist deleted");
       },
@@ -88,13 +79,13 @@ export default function Watchlists() {
   function openRenameModal() {
     if (selectedWatchlist) {
       setNameInput(selectedWatchlist.name);
-      setShowRenameModal(true);
+      setOpenModal("rename");
     }
   }
 
   function openCreateModal() {
     setNameInput("");
-    setShowCreateModal(true);
+    setOpenModal("create");
   }
 
   if (error) {
@@ -163,12 +154,12 @@ export default function Watchlists() {
         </div>
 
         <Modal
-          open={showCreateModal}
-          onClose={() => setShowCreateModal(false)}
+          open={openModal === "create"}
+          onClose={() => setOpenModal(null)}
           title="New Watchlist"
           footer={
             <div className="flex gap-3">
-              <Button variant="secondary" fullWidth onClick={() => setShowCreateModal(false)}>
+              <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
                 Cancel
               </Button>
               <Button fullWidth disabled={!nameInput.trim()} loading={createWatchlist.isPending} onClick={handleCreate}>
@@ -208,7 +199,7 @@ export default function Watchlists() {
 
       <WatchlistSelector
         watchlists={watchlists}
-        selectedId={selectedId}
+        selectedId={effectiveId}
         onSelect={setSelectedId}
         onCreateNew={openCreateModal}
       />
@@ -219,7 +210,7 @@ export default function Watchlists() {
             watchlist={selectedWatchlist}
             watchlistId={selectedWatchlist.id}
             onRename={openRenameModal}
-            onDelete={() => setShowDeleteModal(true)}
+            onDelete={() => setOpenModal("delete")}
           />
 
           <WatchlistItemList
@@ -232,12 +223,12 @@ export default function Watchlists() {
 
       {/* Create Modal */}
       <Modal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
+        open={openModal === "create"}
+        onClose={() => setOpenModal(null)}
         title="New Watchlist"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowCreateModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Cancel
             </Button>
             <Button fullWidth disabled={!nameInput.trim()} loading={createWatchlist.isPending} onClick={handleCreate}>
@@ -257,12 +248,12 @@ export default function Watchlists() {
 
       {/* Rename Modal */}
       <Modal
-        open={showRenameModal}
-        onClose={() => setShowRenameModal(false)}
+        open={openModal === "rename"}
+        onClose={() => setOpenModal(null)}
         title="Rename Watchlist"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowRenameModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Cancel
             </Button>
             <Button fullWidth disabled={!nameInput.trim()} loading={updateWatchlist.isPending} onClick={handleRename}>
@@ -282,12 +273,12 @@ export default function Watchlists() {
 
       {/* Delete Modal */}
       <Modal
-        open={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
+        open={openModal === "delete"}
+        onClose={() => setOpenModal(null)}
         title="Delete Watchlist"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowDeleteModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Cancel
             </Button>
             <Button variant="danger" fullWidth loading={deleteWatchlist.isPending} onClick={handleDelete}>

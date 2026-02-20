@@ -1,5 +1,5 @@
 import { type ReactNode, useState, useRef, useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export interface TooltipProps {
@@ -65,7 +65,7 @@ export default function Tooltip({
       </span>
       <AnimatePresence>
         {open && (
-          <motion.div
+          <m.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
@@ -80,7 +80,7 @@ export default function Tooltip({
             )}
           >
             {content}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </span>

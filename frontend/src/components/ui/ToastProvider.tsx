@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { useToastStore } from "@/stores/toastStore";
 import ToastItem from "./Toast";
 
@@ -9,7 +9,7 @@ export default function ToastProvider() {
     <div className="fixed bottom-20 right-4 z-[60] flex flex-col gap-2 w-80 md:bottom-4">
       <AnimatePresence>
         {toasts.map((toast) => (
-          <motion.div
+          <m.div
             key={toast.id}
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -21,7 +21,7 @@ export default function ToastProvider() {
               message={toast.message}
               onClose={() => removeToast(toast.id)}
             />
-          </motion.div>
+          </m.div>
         ))}
       </AnimatePresence>
     </div>

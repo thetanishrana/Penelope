@@ -7,11 +7,13 @@ interface FilterState {
   priceRange: [number, number];
   marketCapRange: string;
   scanDate: string;
+  page: number;
 
   setFilter: <K extends keyof FilterValues>(
     key: K,
     value: FilterValues[K],
   ) => void;
+  setPage: (page: number) => void;
   resetFilters: () => void;
 }
 
@@ -25,20 +27,25 @@ type FilterValues = Pick<
   | "scanDate"
 >;
 
-const defaultFilters: FilterValues = {
+const defaultFilters: FilterValues & { page: number } = {
   setupType: [],
   sector: "",
   minConfidence: 0,
   priceRange: [0, 10000],
   marketCapRange: "",
   scanDate: "",
+  page: 1,
 };
 
 export const useFilterStore = create<FilterState>((set) => ({
   ...defaultFilters,
 
   setFilter: (key, value) => {
-    set({ [key]: value });
+    set({ [key]: value, page: 1 });
+  },
+
+  setPage: (page) => {
+    set({ page });
   },
 
   resetFilters: () => {

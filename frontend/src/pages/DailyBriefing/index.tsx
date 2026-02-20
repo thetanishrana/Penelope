@@ -1,6 +1,6 @@
 import { LayoutDashboard, AlertTriangle, Clock } from "lucide-react";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useBriefing, useMarketIndices } from "@/api/endpoints";
 import { staggerContainer, staggerItem } from "@/components/motion";
@@ -118,39 +118,39 @@ export default function DailyBriefing() {
   })();
 
   return (
-    <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-4">
+    <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-4">
       {/* Page Header */}
-      <motion.div variants={staggerItem}>
+      <m.div variants={staggerItem}>
         <PageHeader
           icon={<LayoutDashboard className="h-8 w-8" />}
           title="Daily Briefing"
           subtitle={format(new Date(), "EEEE, MMMM d, yyyy")}
           action={headerAction}
         />
-      </motion.div>
+      </m.div>
 
       {/* Last Updated */}
       {!isLoading && dataUpdatedAt && (
-        <motion.div variants={staggerItem}>
+        <m.div variants={staggerItem}>
           <div className="flex items-center gap-1.5 text-xs text-[var(--text-tertiary)]">
             <Clock className="h-3.5 w-3.5" />
             <span>Updated {formatDistanceToNowStrict(new Date(dataUpdatedAt), { addSuffix: true })}</span>
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Getting Started Hero */}
       {!heroDismissed && !isLoading && !hasPositions && (
         <AnimatePresence>
-          <motion.div variants={staggerItem}>
+          <m.div variants={staggerItem}>
             <GettingStartedHero />
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       )}
 
       {/* Critical Alerts Banner */}
       {criticalAlerts.length > 0 && (
-        <motion.div variants={staggerItem}>
+        <m.div variants={staggerItem}>
           <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 px-4 py-3">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 shrink-0 text-rose-500" />
@@ -160,9 +160,9 @@ export default function DailyBriefing() {
               </span>
             </div>
             <div className="mt-2 space-y-1">
-              {criticalAlerts.map((alert, idx) => (
+              {criticalAlerts.map((alert) => (
                 <p
-                  key={idx}
+                  key={`${alert.type}-${alert.ticker}`}
                   className="text-sm text-[var(--text-primary)]"
                 >
                   {alert.ticker && (
@@ -173,11 +173,11 @@ export default function DailyBriefing() {
               ))}
             </div>
           </div>
-        </motion.div>
+        </m.div>
       )}
 
       {/* Market Overview Row */}
-      <motion.div variants={staggerItem} data-tour="market-overview">
+      <m.div variants={staggerItem} data-tour="market-overview">
         {isLoading ? (
           <SkeletonIndexCards />
         ) : (
@@ -188,10 +188,10 @@ export default function DailyBriefing() {
             trendStatus={briefing?.market_overview?.trend_status}
           />
         )}
-      </motion.div>
+      </m.div>
 
       {/* Two-column Layout: Portfolio Status + Action Items */}
-      <motion.div variants={staggerItem}>
+      <m.div variants={staggerItem}>
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {isLoading ? (
             <>
@@ -205,32 +205,32 @@ export default function DailyBriefing() {
             </>
           )}
         </div>
-      </motion.div>
+      </m.div>
 
       {/* Weekly Performance Summary */}
       {!isLoading && briefing?.weekly_performance && briefing.weekly_performance.closed_trades_count > 0 && (
-        <motion.div variants={staggerItem}>
+        <m.div variants={staggerItem}>
           <WeeklyPerformance summary={briefing.weekly_performance} />
-        </motion.div>
+        </m.div>
       )}
 
       {/* Top Setups Row */}
-      <motion.div variants={staggerItem} data-tour="top-setups">
+      <m.div variants={staggerItem} data-tour="top-setups">
         {isLoading ? (
           <SkeletonCard className="h-64" />
         ) : (
           <TopSetups setups={briefing?.top_setups ?? []} />
         )}
-      </motion.div>
+      </m.div>
 
       {/* Catalysts */}
-      <motion.div variants={staggerItem}>
+      <m.div variants={staggerItem}>
         {isLoading ? (
           <SkeletonCard />
         ) : (
           <CatalystCalendar catalysts={briefing?.catalysts ?? []} />
         )}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }

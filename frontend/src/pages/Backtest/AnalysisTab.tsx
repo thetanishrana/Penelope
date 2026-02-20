@@ -67,11 +67,11 @@ function DistributionChart({
   return (
     <Card title={title}>
       <div className="flex h-[250px] items-end gap-1 px-2 pb-6 pt-4">
-        {data.map((d, i) => {
+        {data.map((d) => {
           const height = maxCount > 0 ? (d.count / maxCount) * 100 : 0;
           const isNegative = parseFloat(d.bucket) < 0;
           return (
-            <div key={i} className="group relative flex flex-1 flex-col items-center justify-end">
+            <div key={d.bucket} className="group relative flex flex-1 flex-col items-center justify-end">
               <div
                 className={`w-full min-w-[4px] rounded-t transition-opacity ${
                   isNegative ? "bg-rose-500" : "bg-emerald-500"
@@ -151,7 +151,6 @@ function RollingSharpeChart({ data }: { data: { date: string; sharpe: number }[]
     const container = containerRef.current;
     if (!container || !data || data.length === 0) return;
 
-    setReady(false);
     const isDark = theme === "dark";
 
     const chart = createChart(container, {

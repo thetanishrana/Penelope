@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { ShieldCheck, Activity, Layers, AlertTriangle } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { AnimatedNumber } from "@/components/ui";
@@ -119,7 +119,7 @@ export default function RiskSummary() {
               />
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
-              <motion.div
+              <m.div
                 className={cn("h-full rounded-full", heatColor)}
                 initial={{ width: 0 }}
                 animate={{ width: `${heatPercent}%` }}
