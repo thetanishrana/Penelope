@@ -13,7 +13,13 @@ interface TopSetupsProps {
 }
 
 function SetupMiniChart({ setupId }: { setupId: number }) {
-  const { data: chartData } = useSetupChartData(setupId);
+  const { data: chartData, isLoading } = useSetupChartData(setupId);
+
+  if (isLoading) {
+    return (
+      <div className="h-[80px] w-full animate-pulse rounded bg-[var(--bg-tertiary)]" />
+    );
+  }
 
   if (!chartData || chartData.length === 0) {
     return (
@@ -121,7 +127,6 @@ export default function TopSetups({ setups }: TopSetupsProps) {
           </h3>
         </div>
         <EmptyState
-          compact
           icon={Search}
           title="No setups identified"
           description="Check back after the next scan runs."
@@ -151,10 +156,15 @@ export default function TopSetups({ setups }: TopSetupsProps) {
           <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
-      <div className="flex gap-4 overflow-x-auto pb-2">
-        {setups.slice(0, 5).map((setup) => (
-          <SetupCard key={setup.id} setup={setup} />
-        ))}
+      <div className="relative">
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {setups.slice(0, 5).map((setup) => (
+            <SetupCard key={setup.id} setup={setup} />
+          ))}
+        </div>
+        {setups.length > 2 && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[var(--bg-primary)] to-transparent" />
+        )}
       </div>
     </div>
   );

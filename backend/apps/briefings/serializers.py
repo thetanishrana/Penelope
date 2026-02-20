@@ -90,10 +90,25 @@ class BriefingCatalystSerializer(serializers.Serializer):
     description = serializers.CharField()
 
 
+class TradeSummarySerializer(serializers.Serializer):
+    ticker = serializers.CharField()
+    stock_name = serializers.CharField()
+    pnl = serializers.FloatField()
+    r_multiple = serializers.FloatField(allow_null=True)
+    status = serializers.CharField()
+
+
 class WeeklyPerformanceSerializer(serializers.Serializer):
-    trades_closed = serializers.IntegerField(required=False, default=0)
-    weekly_pnl = serializers.FloatField(required=False, default=0)
-    win_rate = serializers.FloatField(required=False, default=0)
+    week_start = serializers.CharField(required=False, default="")
+    week_end = serializers.CharField(required=False, default="")
+    closed_trades_count = serializers.IntegerField(required=False, default=0)
+    win_count = serializers.IntegerField(required=False, default=0)
+    loss_count = serializers.IntegerField(required=False, default=0)
+    win_rate_percent = serializers.FloatField(required=False, default=0)
+    total_pnl = serializers.FloatField(required=False, default=0)
+    best_trade = TradeSummarySerializer(allow_null=True, required=False)
+    worst_trade = TradeSummarySerializer(allow_null=True, required=False)
+    avg_r_multiple = serializers.FloatField(allow_null=True, required=False)
 
 
 class BriefingSerializer(serializers.Serializer):
