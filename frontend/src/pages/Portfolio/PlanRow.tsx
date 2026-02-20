@@ -30,15 +30,12 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
   const closePlan = useClosePlan();
   const deletePlan = useUpdateTradePlan();
 
-  const [showActivateModal, setShowActivateModal] = useState(false);
-  const [showCloseModal, setShowCloseModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showEditNotes, setShowEditNotes] = useState(false);
+  const [openModal, setOpenModal] = useState<"activate" | "close" | "delete" | "notes" | null>(null);
   const [editNotesValue, setEditNotesValue] = useState(plan.notes || "");
   const [closeNotes, setCloseNotes] = useState("");
   const updatePlan = useUpdateTradePlan();
   const [entryPriceInput, setEntryPriceInput] = useState(
-    plan.entry_price.toString(),
+    () => plan.entry_price.toString(),
   );
   const [exitPriceInput, setExitPriceInput] = useState("");
 
@@ -58,7 +55,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       },
       {
         onSuccess: () => {
-          setShowActivateModal(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", `${plan.stock.ticker} activated!`);
         },
         onError: () => {
@@ -77,7 +74,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       },
       {
         onSuccess: () => {
-          setShowCloseModal(false);
+          setOpenModal(null);
           setCloseNotes("");
           useToastStore.getState().addToast("success", "Position closed!");
         },
@@ -93,7 +90,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       { id: plan.id, notes: editNotesValue },
       {
         onSuccess: () => {
-          setShowEditNotes(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", "Notes updated");
         },
         onError: () => {
@@ -108,7 +105,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       { id: plan.id, status: "CANCELLED" },
       {
         onSuccess: () => {
-          setShowDeleteModal(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", "Trade plan cancelled");
         },
         onError: () => {
@@ -205,7 +202,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   size="sm"
                   className="flex-1 bg-emerald-500 hover:bg-emerald-600 focus:ring-emerald-500"
                   icon={<Play className="h-3 w-3" />}
-                  onClick={() => setShowActivateModal(true)}
+                  onClick={() => setOpenModal("activate")}
                 >
                   Activate
                 </Button>
@@ -219,14 +216,14 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   variant="secondary"
                   size="sm"
                   icon={<FileText className="h-3 w-3" />}
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                 />
                 <Button
                   variant="secondary"
                   size="sm"
                   className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10"
                   icon={<Trash2 className="h-3 w-3" />}
-                  onClick={() => setShowDeleteModal(true)}
+                  onClick={() => setOpenModal("delete")}
                 />
               </>
             )}
@@ -237,7 +234,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   size="sm"
                   className="flex-1"
                   icon={<LogOut className="h-3 w-3" />}
-                  onClick={() => setShowCloseModal(true)}
+                  onClick={() => setOpenModal("close")}
                 >
                   Close
                 </Button>
@@ -251,7 +248,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   variant="secondary"
                   size="sm"
                   icon={<FileText className="h-3 w-3" />}
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                 />
               </>
             )}
@@ -271,15 +268,15 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
 
         {/* Modals */}
         <Modal
-          open={showActivateModal}
-          onClose={() => setShowActivateModal(false)}
+          open={openModal === "activate"}
+          onClose={() => setOpenModal(null)}
           title="Activate Trade"
           footer={
             <div className="flex gap-3">
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={() => setShowActivateModal(false)}
+                onClick={() => setOpenModal(null)}
               >
                 Cancel
               </Button>
@@ -308,15 +305,15 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
         </Modal>
 
         <Modal
-          open={showCloseModal}
-          onClose={() => setShowCloseModal(false)}
+          open={openModal === "close"}
+          onClose={() => setOpenModal(null)}
           title="Close Position"
           footer={
             <div className="flex gap-3">
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={() => setShowCloseModal(false)}
+                onClick={() => setOpenModal(null)}
               >
                 Cancel
               </Button>
@@ -361,10 +358,11 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
             </div>
           )}
           <div className="mt-3">
-            <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
+            <label htmlFor="card-close-notes" className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
               Closing Notes
             </label>
             <textarea
+              id="card-close-notes"
               value={closeNotes}
               onChange={(e) => setCloseNotes(e.target.value)}
               rows={2}
@@ -376,15 +374,15 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
 
         {/* Edit Notes Modal */}
         <Modal
-          open={showEditNotes}
-          onClose={() => setShowEditNotes(false)}
+          open={openModal === "notes"}
+          onClose={() => setOpenModal(null)}
           title="Edit Notes"
           footer={
             <div className="flex gap-3">
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={() => setShowEditNotes(false)}
+                onClick={() => setOpenModal(null)}
               >
                 Cancel
               </Button>
@@ -408,15 +406,15 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
         </Modal>
 
         <Modal
-          open={showDeleteModal}
-          onClose={() => setShowDeleteModal(false)}
+          open={openModal === "delete"}
+          onClose={() => setOpenModal(null)}
           title="Cancel Trade Plan"
           footer={
             <div className="flex gap-3">
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={() => setShowDeleteModal(false)}
+                onClick={() => setOpenModal(null)}
               >
                 Keep Plan
               </Button>
@@ -505,7 +503,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
             {plan.status === "PLANNED" && (
               <>
                 <button
-                  onClick={() => setShowActivateModal(true)}
+                  onClick={() => setOpenModal("activate")}
                   title="Activate"
                   className="rounded-md p-1.5 text-emerald-500 hover:bg-emerald-500/10"
                 >
@@ -519,14 +517,14 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                   title="Notes"
                   className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
                 >
                   <FileText className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => setShowDeleteModal(true)}
+                  onClick={() => setOpenModal("delete")}
                   title="Delete"
                   className="rounded-md p-1.5 text-rose-500 hover:bg-rose-500/10"
                 >
@@ -537,7 +535,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
             {plan.status === "ACTIVE" && (
               <>
                 <button
-                  onClick={() => setShowCloseModal(true)}
+                  onClick={() => setOpenModal("close")}
                   title="Close"
                   className="rounded-md p-1.5 text-rose-500 hover:bg-rose-500/10"
                 >
@@ -551,7 +549,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                   title="Notes"
                   className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
                 >
@@ -583,12 +581,12 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       )}
 
       <Modal
-        open={showActivateModal}
-        onClose={() => setShowActivateModal(false)}
+        open={openModal === "activate"}
+        onClose={() => setOpenModal(null)}
         title="Activate Trade"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowActivateModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Cancel
             </Button>
             <Button
@@ -616,12 +614,12 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       </Modal>
 
       <Modal
-        open={showCloseModal}
-        onClose={() => setShowCloseModal(false)}
+        open={openModal === "close"}
+        onClose={() => setOpenModal(null)}
         title="Close Position"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowCloseModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Cancel
             </Button>
             <Button
@@ -665,10 +663,11 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
           </div>
         )}
         <div className="mt-3">
-          <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
+          <label htmlFor="table-close-notes" className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
             Closing Notes
           </label>
           <textarea
+            id="table-close-notes"
             value={closeNotes}
             onChange={(e) => setCloseNotes(e.target.value)}
             rows={2}
@@ -679,12 +678,12 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       </Modal>
 
       <Modal
-        open={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
+        open={openModal === "delete"}
+        onClose={() => setOpenModal(null)}
         title="Cancel Trade Plan"
         footer={
           <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowDeleteModal(false)}>
+            <Button variant="secondary" fullWidth onClick={() => setOpenModal(null)}>
               Keep Plan
             </Button>
             <Button variant="danger" fullWidth loading={deletePlan.isPending} onClick={handleDelete}>

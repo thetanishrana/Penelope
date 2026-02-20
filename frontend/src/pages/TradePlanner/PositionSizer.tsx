@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
 import { StatCard, InfoTip } from "@/components/ui";
@@ -48,7 +48,7 @@ export default function PositionSizer() {
               Risk/Reward Ratio <InfoTip term="rr_ratio" />
             </span>
             <AnimatePresence mode="wait">
-              <motion.span
+              <m.span
                 key={riskReward.toFixed(2)}
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -57,7 +57,7 @@ export default function PositionSizer() {
                 className={cn("font-data text-2xl font-bold", rrColor)}
               >
                 {riskReward > 0 ? `${riskReward.toFixed(2)}:1` : "--"}
-              </motion.span>
+              </m.span>
             </AnimatePresence>
           </div>
 

@@ -1,30 +1,27 @@
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useCallback, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Save, Play, Search } from "lucide-react";
 import { dropdownVariants } from "@/components/motion";
 import { Button, Input, InfoTip } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
 import { useToastStore } from "@/stores/toastStore";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
-import { useAuthStore } from "@/stores/authStore";
 import {
   useStocks,
   useCreateTradePlan,
-  useCreatePlanFromSetup,
   useActivatePlan,
 } from "@/api/endpoints";
 import PositionSizer from "./PositionSizer";
 import RiskOverlay from "./RiskOverlay";
 import UpcomingCatalysts from "./UpcomingCatalysts";
-import type { Setup, Stock, TradePlan } from "@/types";
+import type { Setup, Stock } from "@/types";
 
 interface PlanFormProps {
   setup: Setup | null;
-  existingPlan: TradePlan | null;
 }
 
-export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
+export default function PlanForm({ setup }: PlanFormProps) {
   const navigate = useNavigate();
   const {
     entryPrice,
@@ -33,16 +30,11 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
     accountSize,
     riskPercent,
     shares,
-    riskAmount,
-    riskReward,
     setField,
-    calculatePosition,
     reset,
   } = useTradeFormStore();
 
-  const { user } = useAuthStore();
   const createPlan = useCreateTradePlan();
-  const createFromSetup = useCreatePlanFromSetup();
   const activatePlan = useActivatePlan();
 
   const [selectedStock, setSelectedStock] = useState<Stock | null>(
@@ -58,41 +50,6 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
       : undefined,
   );
 
-  // Initialize notes from existing plan
-  useEffect(() => {
-    if (existingPlan) {
-      setNotes(existingPlan.notes || "");
-    }
-  }, [existingPlan]);
-
-  // Initialize from setup
-  useEffect(() => {
-    if (setup) {
-      setField("entryPrice", setup.suggested_entry);
-      setField("stopLoss", setup.suggested_stop);
-      setField("targetPrice", setup.suggested_target);
-      setSelectedStock(setup.stock);
-      setStockSearch(setup.stock.ticker);
-    }
-  }, [setup, setField]);
-
-  // Initialize from user settings
-  useEffect(() => {
-    if (user) {
-      if (user.account_size > 0) {
-        setField("accountSize", user.account_size);
-      }
-      if (user.default_risk_percent > 0) {
-        setField("riskPercent", user.default_risk_percent);
-      }
-    }
-  }, [user, setField]);
-
-  // Recalculate on any input change
-  useEffect(() => {
-    calculatePosition();
-  }, [entryPrice, stopLoss, targetPrice, accountSize, riskPercent, calculatePosition]);
-
   const handleStockSelect = useCallback(
     (stock: Stock) => {
       setSelectedStock(stock);
@@ -106,25 +63,15 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
     if (!selectedStock) return;
 
     try {
-      let plan: TradePlan;
-      if (setup) {
-        plan = await createFromSetup.mutateAsync({
-          setup_id: setup.id,
-          account_size: accountSize,
-          risk_percent: riskPercent,
-        });
-      } else {
-        plan = await createPlan.mutateAsync({
-          stock_id: selectedStock.id,
-          entry_price: entryPrice,
-          stop_loss: stopLoss,
-          target_price: targetPrice,
-          shares,
-          risk_amount: riskAmount,
-          risk_reward_ratio: riskReward,
-          notes,
-        });
-      }
+      const plan = await createPlan.mutateAsync({
+        stock_id: selectedStock.id,
+        entry_price: entryPrice,
+        stop_loss: stopLoss,
+        target_price: targetPrice,
+        risk_percent: riskPercent,
+        setup_id: setup?.id,
+        notes,
+      });
 
       if (activate) {
         await activatePlan.mutateAsync({
@@ -148,7 +95,7 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
     handleSave(false);
   }
 
-  const isSaving = createPlan.isPending || createFromSetup.isPending || activatePlan.isPending;
+  const isSaving = createPlan.isPending || activatePlan.isPending;
   const canSave = selectedStock && entryPrice > 0 && stopLoss > 0 && shares > 0;
 
   return (
@@ -173,7 +120,7 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
               {showStockDropdown &&
                 stockResults?.results &&
                 stockResults.results.length > 0 && (
-                  <motion.div
+                  <m.div
                     variants={dropdownVariants}
                     initial="initial"
                     animate="animate"
@@ -195,7 +142,7 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
                         </span>
                       </button>
                     ))}
-                  </motion.div>
+                  </m.div>
                 )}
             </AnimatePresence>
           </div>
@@ -359,10 +306,11 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
 
         {/* Notes */}
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
+          <label htmlFor="plan-notes" className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
             Notes
           </label>
           <textarea
+            id="plan-notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={3}
@@ -375,7 +323,7 @@ export default function PlanForm({ setup, existingPlan }: PlanFormProps) {
         <RiskOverlay />
 
         {/* Error display */}
-        {(createPlan.error || createFromSetup.error) && (
+        {createPlan.error && (
           <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 px-4 py-3 text-sm text-rose-500">
             Failed to save trade plan. Please try again.
           </div>

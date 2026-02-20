@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.market_data.models import Stock
 from apps.market_data.serializers import StockListSerializer
+from apps.setups.models import Setup
 from apps.setups.serializers import SetupListSerializer
 from apps.trades.models import TradePlan, TradeStatus
 from apps.trades.services.position_sizing import PositionSizingService
@@ -100,6 +101,10 @@ class TradePlanCreateSerializer(serializers.Serializer):
         required=False,
         help_text="Override user's default risk percent.",
     )
+    setup_id = serializers.IntegerField(
+        required=False,
+        help_text="Optional setup ID to associate with this trade plan.",
+    )
     notes = serializers.CharField(required=False, default="", allow_blank=True)
 
     def validate(self, attrs):
@@ -146,6 +151,16 @@ class TradePlanCreateSerializer(serializers.Serializer):
                 {"target_price": "Target price must be greater than entry price."}
             )
 
+        # Resolve optional setup
+        setup_id = attrs.pop("setup_id", None)
+        if setup_id is not None:
+            try:
+                attrs["setup"] = Setup.objects.get(pk=setup_id)
+            except Setup.DoesNotExist:
+                raise serializers.ValidationError(
+                    {"setup_id": f"Setup with id '{setup_id}' not found."}
+                )
+
         return attrs
 
     def create(self, validated_data):
@@ -168,6 +183,7 @@ class TradePlanCreateSerializer(serializers.Serializer):
         trade_plan = TradePlan.objects.create(
             user=user,
             stock=stock,
+            setup=validated_data.get("setup"),
             entry_price=entry_price,
             stop_loss=stop_loss,
             target_price=target_price,

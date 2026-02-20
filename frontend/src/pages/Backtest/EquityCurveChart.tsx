@@ -31,8 +31,6 @@ export default function EquityCurveChart({
     const container = containerRef.current;
     if (!container || data.length === 0) return;
 
-    setChartReady(false);
-
     const isDark = theme === "dark";
     const chart = createChart(container, {
       width: container.clientWidth,

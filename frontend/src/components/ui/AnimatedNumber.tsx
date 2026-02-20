@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useSpring, useTransform, motion } from "framer-motion";
+import { useSpring, useTransform, m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 interface AnimatedNumberProps {
@@ -9,9 +9,11 @@ interface AnimatedNumberProps {
   duration?: number;
 }
 
+const defaultFormat = (n: number) => String(n);
+
 export default function AnimatedNumber({
   value,
-  format = (n) => String(n),
+  format = defaultFormat,
   className,
   duration = 0.5,
 }: AnimatedNumberProps) {
@@ -36,5 +38,5 @@ export default function AnimatedNumber({
     return unsubscribe;
   }, [display]);
 
-  return <motion.span ref={ref} className={className} />;
+  return <m.span ref={ref} className={className} />;
 }

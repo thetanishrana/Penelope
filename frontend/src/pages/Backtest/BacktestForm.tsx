@@ -3,7 +3,7 @@ import {
   Crosshair, Globe, Shield, DollarSign, Clock, Check, Play, RotateCcw,
   ChevronDown, Settings2, ArrowRightLeft, LogOut, Coins, FlaskRound,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Input, Button, InfoTip } from "@/components/ui";
 import { SETUP_TYPE_LABELS } from "@/lib/constants";
@@ -342,7 +342,7 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
           const configured = isSectionConfigured(section.key);
 
           return (
-            <motion.div
+            <m.div
               key={section.key}
               layout
               animate={{ flex: isActive ? 3 : 1 }}
@@ -384,7 +384,7 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
 
               <AnimatePresence mode="wait">
                 {isActive ? (
-                  <motion.div
+                  <m.div
                     key="expanded"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
@@ -392,9 +392,9 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
                     transition={{ duration: 0.2 }}
                   >
                     {renderSectionContent(section.key)}
-                  </motion.div>
+                  </m.div>
                 ) : (
-                  <motion.div
+                  <m.div
                     key="collapsed"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -402,10 +402,10 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
                     transition={{ duration: 0.15 }}
                   >
                     {getCollapsedSummary(section.key)}
-                  </motion.div>
+                  </m.div>
                 )}
               </AnimatePresence>
-            </motion.div>
+            </m.div>
           );
         })}
       </div>
@@ -425,7 +425,7 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
 
         <AnimatePresence>
           {showAdvanced && (
-            <motion.div
+            <m.div
               initial={{ height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
@@ -809,7 +809,7 @@ export default function BacktestForm({ state, onChange, onSubmit, onReset, isSub
                   </div>
                 </AdvancedAccordion>
               </div>
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
       </div>
@@ -869,7 +869,7 @@ function AdvancedAccordion({
       </button>
       <AnimatePresence>
         {isOpen && (
-          <motion.div
+          <m.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
@@ -877,7 +877,7 @@ function AdvancedAccordion({
             className="overflow-hidden"
           >
             <div className="px-3 pb-3">{children}</div>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </div>

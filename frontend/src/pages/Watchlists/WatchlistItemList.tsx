@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { ArrowUpDown, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { staggerContainer, staggerItem } from "@/components/motion";
@@ -98,9 +98,9 @@ export default function WatchlistItemList({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--border-primary)]">
-              {columns.map((col, idx) => (
+              {columns.map((col) => (
                 <th
-                  key={idx}
+                  key={col.label || col.field}
                   className={cn(
                     "px-4 py-3 text-left font-medium text-[var(--text-secondary)]",
                     col.field &&
@@ -132,22 +132,22 @@ export default function WatchlistItemList({
       </div>
 
       {/* Mobile Cards */}
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className="space-y-3 md:hidden"
       >
         {sortedItems.map((item) => (
-          <motion.div key={item.id} variants={staggerItem}>
+          <m.div key={item.id} variants={staggerItem}>
             <WatchlistItemRow
               item={item}
               watchlistId={watchlistId}
               view="card"
             />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
     </>
   );
 }

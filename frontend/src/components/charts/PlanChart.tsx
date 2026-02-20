@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback, useMemo } from "react";
 import {
   createChart,
   CandlestickSeries,
@@ -72,8 +72,19 @@ export default function PlanChart({
   const dragTargetRef = useRef<DragTarget>(null);
   const isDraggingRef = useRef(false);
 
-  const [rrLabel, setRrLabel] = useState(() =>
-    computeRiskReward(entryPrice, stopLoss, targetPrice)
+  // Stable refs for prop callbacks to avoid re-subscribing chart events
+  const onEntryChangeRef = useRef(onEntryChange);
+  const onStopChangeRef = useRef(onStopChange);
+  const onTargetChangeRef = useRef(onTargetChange);
+  useEffect(() => {
+    onEntryChangeRef.current = onEntryChange;
+    onStopChangeRef.current = onStopChange;
+    onTargetChangeRef.current = onTargetChange;
+  });
+
+  const rrLabel = useMemo(
+    () => computeRiskReward(entryPrice, stopLoss, targetPrice),
+    [entryPrice, stopLoss, targetPrice],
   );
 
   const HEIGHT = 600;
@@ -318,7 +329,6 @@ export default function PlanChart({
       title: `Target ${formatCurrency(targetPrice)}`,
     });
 
-    setRrLabel(computeRiskReward(entryPrice, stopLoss, targetPrice));
   }, [entryPrice, stopLoss, targetPrice]);
 
   /* ─── Drag interaction via crosshair + click ─── */
@@ -374,13 +384,13 @@ export default function PlanChart({
         if (price !== null) {
           switch (dragTargetRef.current) {
             case "entry":
-              onEntryChange(price);
+              onEntryChangeRef.current(price);
               break;
             case "stop":
-              onStopChange(price);
+              onStopChangeRef.current(price);
               break;
             case "target":
-              onTargetChange(price);
+              onTargetChangeRef.current(price);
               break;
           }
         }
@@ -449,9 +459,6 @@ export default function PlanChart({
     targetPrice,
     findClosestLine,
     priceFromY,
-    onEntryChange,
-    onStopChange,
-    onTargetChange,
   ]);
 
   return (

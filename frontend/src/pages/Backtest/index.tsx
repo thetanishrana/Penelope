@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo } from "react";
 import { FlaskConical } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { PageHeader, Tabs, LoadingSkeleton } from "@/components/ui";
 import { staggerContainer, staggerItem } from "@/components/motion";
 import { useBacktests, useCreateBacktest } from "@/api/endpoints";
@@ -188,7 +188,7 @@ export default function BacktestPage({ initialSetupType }: BacktestPageProps) {
   return (
     <AnimatePresence mode="wait">
       {selectedRunId ? (
-        <motion.div
+        <m.div
           key="results"
           initial={{ opacity: 0, x: 20 }}
           animate={{ opacity: 1, x: 0 }}
@@ -199,23 +199,23 @@ export default function BacktestPage({ initialSetupType }: BacktestPageProps) {
             runId={selectedRunId}
             onBack={() => setSelectedRunId(null)}
           />
-        </motion.div>
+        </m.div>
       ) : (
-        <motion.div
+        <m.div
           key="form"
           initial={{ opacity: 0, x: -20 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: -20 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
         >
-          <motion.div
+          <m.div
             variants={staggerContainer}
             initial="initial"
             animate="animate"
             className="space-y-4"
           >
             {/* Sticky Page Header */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               <div className="sticky top-0 z-10 -mx-6 bg-[var(--bg-primary)] px-6 pb-4">
                 <PageHeader
                   icon={<FlaskConical className="h-8 w-8" />}
@@ -223,10 +223,10 @@ export default function BacktestPage({ initialSetupType }: BacktestPageProps) {
                   subtitle="Test your strategies against historical data"
                 />
               </div>
-            </motion.div>
+            </m.div>
 
             {/* Accordion Form */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               {isLoading ? (
                 <div className="grid gap-4 lg:grid-cols-3">
                   <LoadingSkeleton variant="card" />
@@ -243,10 +243,10 @@ export default function BacktestPage({ initialSetupType }: BacktestPageProps) {
                   isValid={isValid}
                 />
               )}
-            </motion.div>
+            </m.div>
 
             {/* Run History */}
-            <motion.div variants={staggerItem}>
+            <m.div variants={staggerItem}>
               <div className="space-y-3">
                 <div className="flex items-center gap-4">
                   <h3 className="text-sm font-semibold text-[var(--text-primary)]">
@@ -268,9 +268,9 @@ export default function BacktestPage({ initialSetupType }: BacktestPageProps) {
                   />
                 )}
               </div>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+            </m.div>
+          </m.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

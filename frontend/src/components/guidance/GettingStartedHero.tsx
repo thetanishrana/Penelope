@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { Search, LineChart, Briefcase, X, Compass, Play } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useGuidanceStore } from "@/stores/guidanceStore";
@@ -30,7 +30,7 @@ export default function GettingStartedHero() {
   const { dismissHero, startTour } = useGuidanceStore();
 
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
@@ -81,14 +81,14 @@ export default function GettingStartedHero() {
       </div>
 
       {/* Step cards (secondary) */}
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className="grid grid-cols-1 gap-3 sm:grid-cols-3"
       >
         {steps.map((step, idx) => (
-          <motion.div key={step.to} variants={staggerItem}>
+          <m.div key={step.to} variants={staggerItem}>
             <Link
               to={step.to}
               className="group flex items-start gap-3 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] p-3 transition-colors hover:border-accent/30"
@@ -108,9 +108,9 @@ export default function GettingStartedHero() {
                 </p>
               </div>
             </Link>
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
-    </motion.div>
+      </m.div>
+    </m.div>
   );
 }
