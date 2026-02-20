@@ -5,6 +5,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { ConfidenceGauge, Button, InfoTip } from "@/components/ui";
 import MiniChart from "@/components/charts/MiniChart";
 import { useSetupChartData } from "@/api/endpoints";
+import { useInView } from "@/hooks/useInView";
 import WatchlistPicker from "@/components/WatchlistPicker";
 import { SETUP_TYPE_LABELS, SETUP_TYPE_COLORS } from "@/lib/constants";
 import type { Setup } from "@/types";
@@ -14,9 +15,20 @@ interface SetupCardProps {
 }
 
 function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
-  const { data: chartData } = useSetupChartData(setupId);
+  const { ref, inView } = useInView<HTMLDivElement>();
+  const { data: chartData } = useSetupChartData(setupId, { enabled: inView });
 
-  if (!chartData || chartData.length === 0) {
+  if (!inView || !chartData) {
+    return (
+      <div ref={ref} className="flex h-[130px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
+        {inView && chartData === undefined ? null : (
+          <div className="h-4 w-24 animate-pulse rounded bg-[var(--bg-tertiary)]" />
+        )}
+      </div>
+    );
+  }
+
+  if (chartData.length === 0) {
     return (
       <div className="flex h-[130px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
         <span className="text-xs text-[var(--text-tertiary)]">No chart data</span>
