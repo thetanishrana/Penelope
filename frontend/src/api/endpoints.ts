@@ -57,6 +57,7 @@ const ENDPOINTS = {
   CREATE_FROM_SETUP: (setupId: number) => `/v1/trade-plans/from-setup/${setupId}/`,
   ACTIVATE_PLAN: (id: number) => `/v1/trade-plans/${id}/activate/`,
   CLOSE_PLAN: (id: number) => `/v1/trade-plans/${id}/close/`,
+  CANCEL_PLAN: (id: number) => `/v1/trade-plans/${id}/cancel/`,
   SUGGEST_LEVELS: "/v1/trade-plans/suggest/",
   RISK_SUMMARY: "/v1/trade-plans/risk-summary/",
   ANALYTICS: "/v1/trade-plans/analytics/",
@@ -371,28 +372,7 @@ export function useUpdateTradePlan() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
-      queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
-    },
-  });
-}
-
-export function useCreatePlanFromSetup() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (payload: {
-      setup_id: number;
-      account_size?: number;
-      risk_percent?: number;
-    }) => {
-      const { data } = await apiClient.post<TradePlan>(
-        ENDPOINTS.CREATE_FROM_SETUP(payload.setup_id),
-        { account_size: payload.account_size, risk_percent: payload.risk_percent },
-      );
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.detail(data.id) });
     },
   });
 }
@@ -437,6 +417,23 @@ export function useClosePlan() {
       const { data } = await apiClient.post<TradePlan>(
         ENDPOINTS.CLOSE_PLAN(id),
         { actual_exit_price, notes },
+      );
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
+    },
+  });
+}
+
+export function useCancelPlan() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.post<TradePlan>(
+        ENDPOINTS.CANCEL_PLAN(id),
       );
       return data;
     },

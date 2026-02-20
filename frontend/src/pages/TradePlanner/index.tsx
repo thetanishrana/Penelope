@@ -8,6 +8,7 @@ import {
   useTradePlan,
   useSuggestLevels,
   useCurrentUser,
+  useStocks,
 } from "@/api/endpoints";
 import { extractEmaData } from "@/lib/chartData";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
@@ -19,9 +20,10 @@ import StockSearch from "./StockSearch";
 
 export default function TradePlanner() {
   const params = useParams({ strict: false });
-  const search = useSearch({ strict: false }) as { setup?: string };
+  const search = useSearch({ strict: false }) as { setup?: string; ticker?: string };
   const id = (params as { id?: string }).id;
   const setupId = search.setup;
+  const tickerParam = search.ticker;
 
   const planId = id ? parseInt(id, 10) : null;
   const setupIdNum = setupId ? parseInt(setupId, 10) : null;
@@ -34,12 +36,18 @@ export default function TradePlanner() {
 
   const { data: currentUser } = useCurrentUser();
 
+  // Ticker search for ?ticker= param
+  const { data: tickerResults } = useStocks(
+    tickerParam && !setupIdNum && !planId ? { search: tickerParam } : undefined,
+  );
+
   const {
     entryPrice,
     stopLoss,
     targetPrice,
     selectedStock,
     setField,
+    setSelectedStock,
     initializeForm,
     reset,
   } = useTradeFormStore();
@@ -61,6 +69,36 @@ export default function TradePlanner() {
   }>({});
 
   const suggestLevels = useSuggestLevels();
+
+  // Auto-select stock from ?ticker= param
+  const tickerAutoSelected = useRef(false);
+  useEffect(() => {
+    if (
+      tickerParam &&
+      !setupIdNum &&
+      !planId &&
+      !selectedStock &&
+      tickerResults?.results &&
+      tickerResults.results.length > 0 &&
+      !tickerAutoSelected.current
+    ) {
+      const exactMatch = tickerResults.results.find(
+        (s) => s.ticker.toUpperCase() === tickerParam.toUpperCase(),
+      );
+      if (exactMatch) {
+        setSelectedStock(exactMatch);
+        tickerAutoSelected.current = true;
+      }
+    }
+  }, [tickerParam, setupIdNum, planId, selectedStock, tickerResults, setSelectedStock]);
+
+  // Clear active mode and suggestions when stock is dismissed
+  useEffect(() => {
+    if (!selectedStock) {
+      setActiveMode(null);
+      setSuggestions({});
+    }
+  }, [selectedStock]);
 
   // Fetch bars for the selected stock
   const { data: stockBars, isLoading: barsLoading } = useStockBars(
@@ -148,6 +186,10 @@ export default function TradePlanner() {
 
   // Suggest handlers
   const handleSuggestStop = useCallback(() => {
+    if (suggestions.stop) {
+      setSuggestions((prev) => ({ ...prev, stop: undefined, stopReasoning: undefined }));
+      return;
+    }
     if (!selectedStock || entryPrice <= 0) return;
     suggestLevels.mutate(
       {
@@ -161,17 +203,17 @@ export default function TradePlanner() {
             ...prev,
             stop: data.suggested_stop,
             stopReasoning: data.stop_reasoning,
-            ...(data.suggested_target && {
-              target: data.suggested_target,
-              targetReasoning: data.target_reasoning,
-            }),
           }));
         },
       },
     );
-  }, [selectedStock, entryPrice, suggestLevels]);
+  }, [selectedStock, entryPrice, suggestLevels, suggestions.stop]);
 
   const handleSuggestTarget = useCallback(() => {
+    if (suggestions.target) {
+      setSuggestions((prev) => ({ ...prev, target: undefined, targetReasoning: undefined }));
+      return;
+    }
     if (!selectedStock || entryPrice <= 0) return;
     suggestLevels.mutate(
       {
@@ -185,15 +227,11 @@ export default function TradePlanner() {
             ...prev,
             target: data.suggested_target,
             targetReasoning: data.target_reasoning,
-            ...(data.suggested_stop && {
-              stop: data.suggested_stop,
-              stopReasoning: data.stop_reasoning,
-            }),
           }));
         },
       },
     );
-  }, [selectedStock, entryPrice, suggestLevels]);
+  }, [selectedStock, entryPrice, suggestLevels, suggestions.target]);
 
   const handleAcceptSuggestedStop = useCallback(() => {
     if (suggestions.stop) {
@@ -224,7 +262,7 @@ export default function TradePlanner() {
                 : "Chart-first trade planning"
           }
         />
-        {!setup && <StockSearch />}
+        {selectedStock && <StockSearch />}
       </div>
 
       {/* Chart-first layout */}
@@ -267,7 +305,11 @@ export default function TradePlanner() {
               onAcceptSuggestedStop={handleAcceptSuggestedStop}
               onAcceptSuggestedTarget={handleAcceptSuggestedTarget}
             />
-            <FloatingSummary setup={setup ?? null} />
+            <FloatingSummary
+              setup={setup ?? null}
+              planId={planId}
+              planStatus={existingPlan?.status ?? null}
+            />
           </div>
         ) : selectedStock && fetchBars.isError ? (
           <div className="flex h-full min-h-[500px] items-center justify-center">
@@ -289,17 +331,16 @@ export default function TradePlanner() {
           </div>
         ) : (
           <div className="flex h-full min-h-[500px] items-center justify-center">
-            <div className="text-center">
-              <LineChart className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
-              <p className="text-sm text-[var(--text-secondary)]">
-                {selectedStock
-                  ? "No chart data available for this stock"
-                  : "Search and select a stock to begin"}
-              </p>
-              <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-                Use the toolbar below to place entry, stop, and target levels
-              </p>
-            </div>
+            {selectedStock ? (
+              <div className="text-center">
+                <LineChart className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
+                <p className="text-sm text-[var(--text-secondary)]">
+                  No chart data available for this stock
+                </p>
+              </div>
+            ) : (
+              <StockSearch variant="hero" />
+            )}
           </div>
         )}
       </div>
@@ -312,6 +353,7 @@ export default function TradePlanner() {
           onSuggestStop={handleSuggestStop}
           onSuggestTarget={handleSuggestTarget}
           isSuggesting={suggestLevels.isPending}
+          disabled={!selectedStock}
         />
       </div>
     </div>

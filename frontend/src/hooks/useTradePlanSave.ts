@@ -1,15 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useToastStore } from "@/stores/toastStore";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
-import { useCreateTradePlan, useActivatePlan } from "@/api/endpoints";
+import { useCreateTradePlan, useUpdateTradePlan, useActivatePlan } from "@/api/endpoints";
 import type { Setup } from "@/types";
 
-export function useTradePlanSave(setup: Setup | null) {
+export function useTradePlanSave(setup: Setup | null, planId: number | null = null) {
   const navigate = useNavigate();
   const createPlan = useCreateTradePlan();
+  const updatePlan = useUpdateTradePlan();
   const activatePlan = useActivatePlan();
 
-  const isSaving = createPlan.isPending || activatePlan.isPending;
+  const isSaving = createPlan.isPending || updatePlan.isPending || activatePlan.isPending;
 
   async function save(activate: boolean) {
     const { selectedStock, entryPrice, stopLoss, targetPrice, riskPercent, notes, reset } =
@@ -18,24 +19,46 @@ export function useTradePlanSave(setup: Setup | null) {
     if (!selectedStock) return;
 
     try {
-      const plan = await createPlan.mutateAsync({
-        stock_id: selectedStock.id,
-        entry_price: entryPrice,
-        stop_loss: stopLoss,
-        target_price: targetPrice,
-        risk_percent: riskPercent,
-        setup_id: setup?.id,
-        notes,
-      });
+      let savedPlanId: number;
+
+      if (planId) {
+        // Edit mode — PATCH the existing plan
+        const updated = await updatePlan.mutateAsync({
+          id: planId,
+          entry_price: entryPrice,
+          stop_loss: stopLoss,
+          target_price: targetPrice,
+          notes,
+        });
+        savedPlanId = updated.id;
+      } else {
+        // Create mode — POST a new plan
+        const created = await createPlan.mutateAsync({
+          stock_id: selectedStock.id,
+          entry_price: entryPrice,
+          stop_loss: stopLoss,
+          target_price: targetPrice,
+          risk_percent: riskPercent,
+          setup_id: setup?.id,
+          notes,
+        });
+        savedPlanId = created.id;
+      }
 
       if (activate) {
         await activatePlan.mutateAsync({
-          id: plan.id,
+          id: savedPlanId,
           actual_entry_price: entryPrice,
         });
-        useToastStore.getState().addToast("success", "Trade plan saved & activated!");
+        useToastStore.getState().addToast(
+          "success",
+          planId ? "Trade plan updated & activated!" : "Trade plan saved & activated!",
+        );
       } else {
-        useToastStore.getState().addToast("success", "Trade plan saved!");
+        useToastStore.getState().addToast(
+          "success",
+          planId ? "Trade plan updated!" : "Trade plan saved!",
+        );
       }
 
       reset();
