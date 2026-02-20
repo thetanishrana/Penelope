@@ -41,8 +41,19 @@ const CATALYST_TYPE_CONFIG: Record<
   },
 };
 
+/** Parse a date string safely — append T12:00:00 to date-only strings to avoid UTC off-by-one */
+function safeParse(dateStr: string): Date {
+  if (dateStr.length === 10) return parseISO(dateStr + "T12:00:00");
+  return parseISO(dateStr);
+}
+
+/** Check if a date string includes a time component */
+function hasTimeComponent(dateStr: string): boolean {
+  return dateStr.length > 10 && dateStr.includes("T");
+}
+
 function getDateLabel(dateStr: string): string {
-  const date = parseISO(dateStr);
+  const date = safeParse(dateStr);
   if (isToday(date)) return "Today";
   if (isTomorrow(date)) return "Tomorrow";
   return format(date, "EEEE, MMM d");
@@ -54,13 +65,13 @@ function groupByDate(catalysts: Catalyst[]): Map<string, Catalyst[]> {
   const fiveDaysOut = addDays(today, 5);
 
   const filtered = catalysts.filter((c) => {
-    const date = parseISO(c.event_date);
+    const date = safeParse(c.event_date);
     return date >= today && date <= fiveDaysOut;
   });
 
   // Sort by date
   filtered.sort(
-    (a, b) => parseISO(a.event_date).getTime() - parseISO(b.event_date).getTime(),
+    (a, b) => safeParse(a.event_date).getTime() - safeParse(b.event_date).getTime(),
   );
 
   // Build day buckets for next 5 days
@@ -68,7 +79,7 @@ function groupByDate(catalysts: Catalyst[]): Map<string, Catalyst[]> {
     const day = addDays(today, i);
     const dayKey = format(day, "yyyy-MM-dd");
     const dayEvents = filtered.filter((c) =>
-      isSameDay(parseISO(c.event_date), day),
+      isSameDay(safeParse(c.event_date), day),
     );
     if (dayEvents.length > 0) {
       groups.set(dayKey, dayEvents);
@@ -91,7 +102,6 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
           </h3>
         </div>
         <EmptyState
-          compact
           icon={Calendar}
           title="No upcoming catalysts"
           description="Nothing scheduled in the next 5 days."
@@ -164,9 +174,11 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
                         {catalyst.description}
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
-                      {format(parseISO(catalyst.event_date), "h:mm a")}
-                    </span>
+                    {hasTimeComponent(catalyst.event_date) && (
+                      <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
+                        {format(parseISO(catalyst.event_date), "h:mm a")}
+                      </span>
+                    )}
                   </motion.div>
                 );
               })}
