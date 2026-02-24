@@ -7,7 +7,7 @@ a create serializer that accepts stock by ticker or id.
 
 from rest_framework import serializers
 
-from apps.market_data.models import Stock
+from apps.market_data.models import DailyBar, Stock
 from apps.market_data.serializers import StockListSerializer
 from apps.watchlists.models import PriceAlert, Watchlist, WatchlistItem
 
@@ -17,6 +17,38 @@ class WatchlistItemSerializer(serializers.ModelSerializer):
 
     stock = StockListSerializer(read_only=True)
 
+    # Annotated market data fields (set by the view's queryset)
+    latest_close = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_open = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_high = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_low = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_volume = serializers.IntegerField(read_only=True, default=None)
+    prev_close = serializers.DecimalField(
+        max_digits=10, decimal_places=4, read_only=True, default=None,
+    )
+    latest_bar_date = serializers.DateField(read_only=True, default=None)
+    rsi_14 = serializers.FloatField(
+        source="latest_rsi_14", read_only=True, default=None,
+    )
+    ema_50 = serializers.DecimalField(
+        source="latest_ema_50", max_digits=10, decimal_places=4,
+        read_only=True, default=None,
+    )
+    relative_volume = serializers.FloatField(
+        source="latest_relative_volume", read_only=True, default=None,
+    )
+    sparkline_data = serializers.SerializerMethodField()
+    change_percent = serializers.SerializerMethodField()
+    performance_since_added = serializers.SerializerMethodField()
+
     class Meta:
         model = WatchlistItem
         fields = [
@@ -25,8 +57,45 @@ class WatchlistItemSerializer(serializers.ModelSerializer):
             "alert_price_above",
             "alert_price_below",
             "added_at",
+            "added_price",
+            "latest_close",
+            "latest_open",
+            "latest_high",
+            "latest_low",
+            "latest_volume",
+            "prev_close",
+            "latest_bar_date",
+            "rsi_14",
+            "ema_50",
+            "relative_volume",
+            "sparkline_data",
+            "change_percent",
+            "performance_since_added",
         ]
         read_only_fields = fields
+
+    def get_sparkline_data(self, obj):
+        closes = list(
+            DailyBar.objects.filter(stock=obj.stock)
+            .order_by("-time")
+            .values_list("close", flat=True)[:20]
+        )
+        # Reverse to chronological order and convert to float
+        return [float(c) for c in reversed(closes)]
+
+    def get_change_percent(self, obj):
+        latest = getattr(obj, "latest_close", None)
+        prev = getattr(obj, "prev_close", None)
+        if latest is not None and prev is not None and prev != 0:
+            return round(float((latest - prev) / prev * 100), 2)
+        return None
+
+    def get_performance_since_added(self, obj):
+        latest = getattr(obj, "latest_close", None)
+        added = obj.added_price
+        if latest is not None and added is not None and added != 0:
+            return round(float((latest - added) / added * 100), 2)
+        return None
 
 
 class WatchlistSerializer(serializers.ModelSerializer):
@@ -109,6 +178,24 @@ class WatchlistItemUpdateSerializer(serializers.Serializer):
     alert_price_below = serializers.DecimalField(
         max_digits=10, decimal_places=4, required=False, allow_null=True
     )
+
+    def validate(self, attrs):
+        above = attrs.get("alert_price_above")
+        below = attrs.get("alert_price_below")
+
+        if above is not None and above <= 0:
+            raise serializers.ValidationError(
+                {"alert_price_above": "Must be a positive number."}
+            )
+        if below is not None and below <= 0:
+            raise serializers.ValidationError(
+                {"alert_price_below": "Must be a positive number."}
+            )
+        if above is not None and below is not None and above >= below:
+            raise serializers.ValidationError(
+                "alert_price_above must be less than alert_price_below."
+            )
+        return attrs
 
 
 class PriceAlertSerializer(serializers.ModelSerializer):

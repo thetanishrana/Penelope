@@ -15,8 +15,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-import yfinance as yf
-from django.core.cache import caches
+from django.core.cache import cache, caches
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -127,7 +126,11 @@ class BriefingGeneratorService:
         cache_key = f"briefing:{user.id}:{today.isoformat()}"
 
         briefing_cache = caches["briefings"]
-        cached = briefing_cache.get(cache_key)
+        try:
+            cached = briefing_cache.get(cache_key)
+        except Exception:
+            logger.exception("Cache GET failed for key %s, generating fresh.", cache_key)
+            cached = None
         if cached is not None:
             logger.debug("Cache hit for briefing key %s.", cache_key)
             return cached
@@ -150,17 +153,36 @@ class BriefingGeneratorService:
 
 def _build_market_overview() -> dict[str, Any]:
     """
-    Fetch current price and daily change for the major indices from
-    yfinance.  Determine overall market sentiment.
+    Build market overview from the cached market indices data
+    (warmed by the ``warm_market_indices_cache`` Celery task).
+
+    Falls back to a live provider call if the cache is empty.
     """
     indices: dict[str, dict[str, Any]] = {}
 
-    for label, symbol in MARKET_INDICES.items():
-        indices[label] = _fetch_index_data(symbol)
+    # Try cached data first (warmed every 4 minutes by Celery).
+    cached = cache.get("market_indices_data") or cache.get("market_indices_stale")
+
+    if cached:
+        # cached is a list of dicts with symbol, name, price, change, change_percent.
+        by_symbol = {item["symbol"]: item for item in cached}
+        for label, symbol in MARKET_INDICES.items():
+            item = by_symbol.get(symbol)
+            if item:
+                indices[label] = {
+                    "current_price": float(item.get("price") or 0),
+                    "daily_change": float(item.get("change") or 0),
+                    "daily_change_percent": float(item.get("change_percent") or 0),
+                }
+            else:
+                indices[label] = _empty_index_data()
+    else:
+        # Cache miss — try live fetch via provider.
+        indices = _fetch_indices_live()
 
     # Determine sentiment from S&P 500 and NASDAQ changes.
-    sp500_change = indices.get("sp500", {}).get("daily_change_percent", 0)
-    nasdaq_change = indices.get("nasdaq", {}).get("daily_change_percent", 0)
+    sp500_change = indices.get("sp500", {}).get("daily_change_percent") or 0
+    nasdaq_change = indices.get("nasdaq", {}).get("daily_change_percent") or 0
 
     if sp500_change > 0 and nasdaq_change > 0:
         sentiment = "bullish"
@@ -176,44 +198,33 @@ def _build_market_overview() -> dict[str, Any]:
     }
 
 
-def _fetch_index_data(symbol: str) -> dict[str, Any]:
+def _fetch_indices_live() -> dict[str, dict[str, Any]]:
     """
-    Fetch the latest price data for a single market index ticker.
-
-    Returns a dict with ``current_price``, ``daily_change``,
-    ``daily_change_percent``.  If the fetch fails all values are
-    ``None``.
+    Live-fetch index data via the system provider.  Used as a fallback
+    when the Redis cache is cold.
     """
+    indices: dict[str, dict[str, Any]] = {}
     try:
-        ticker = yf.Ticker(symbol)
-        hist = ticker.history(period="2d")
+        from apps.market_data.services.providers.factory import get_system_provider
+        provider = get_system_provider()
+        quotes = provider.get_index_quotes(list(MARKET_INDICES.values()))
 
-        if hist is None or hist.empty or len(hist) < 1:
-            logger.warning("No history data for %s.", symbol)
-            return _empty_index_data()
-
-        current_price = float(hist["Close"].iloc[-1])
-
-        if len(hist) >= 2:
-            prev_close = float(hist["Close"].iloc[-2])
-            daily_change = current_price - prev_close
-            daily_change_pct = (
-                (daily_change / prev_close) * 100 if prev_close != 0 else 0
-            )
-        else:
-            # Only one bar available -- cannot compute change.
-            daily_change = 0.0
-            daily_change_pct = 0.0
-
-        return {
-            "current_price": round(current_price, 2),
-            "daily_change": round(daily_change, 2),
-            "daily_change_percent": round(daily_change_pct, 2),
-        }
-
+        by_symbol = {q.symbol: q for q in quotes}
+        for label, symbol in MARKET_INDICES.items():
+            q = by_symbol.get(symbol)
+            if q:
+                indices[label] = {
+                    "current_price": float(q.price),
+                    "daily_change": float(q.change),
+                    "daily_change_percent": float(q.change_percent),
+                }
+            else:
+                indices[label] = _empty_index_data()
     except Exception:
-        logger.exception("Failed to fetch index data for %s.", symbol)
-        return _empty_index_data()
+        logger.exception("Failed to fetch live index data for briefing.")
+        for label in MARKET_INDICES:
+            indices[label] = _empty_index_data()
+    return indices
 
 
 def _empty_index_data() -> dict[str, Any]:

@@ -24,6 +24,7 @@ class StockSerializer(serializers.ModelSerializer):
             "industry",
             "market_cap",
             "is_active",
+            "is_sp500",
             "created_at",
             "updated_at",
         ]

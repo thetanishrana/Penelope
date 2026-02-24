@@ -14,12 +14,15 @@ from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.market_data.models import Stock
 from apps.setups.models import Setup
 from apps.trades.models import TradePlan, TradeStatus
 from apps.trades.serializers import (
     ActivateSerializer,
     CloseSerializer,
     RiskSummarySerializer,
+    SuggestLevelsRequestSerializer,
+    SuggestLevelsResponseSerializer,
     TradeAnalyticsSerializer,
     TradePlanCreateSerializer,
     TradePlanDetailSerializer,
@@ -29,6 +32,7 @@ from apps.trades.serializers import (
 from apps.trades.services.analytics import PortfolioAnalyticsService
 from apps.trades.services.plan_generator import PlanGeneratorService
 from apps.trades.services.risk_manager import RiskManagerService
+from apps.trades.services.suggest_levels import SuggestLevelsService
 from common.pagination import StandardResultsSetPagination
 
 logger = logging.getLogger(__name__)
@@ -51,7 +55,7 @@ class TradePlanViewSet(viewsets.ModelViewSet):
         Update editable fields (entry, stop, target, notes).
 
     destroy:
-        Delete a trade plan (only if status is PLANNED).
+        Delete a trade plan (blocked for ACTIVE trades only).
     """
 
     pagination_class = StandardResultsSetPagination
@@ -83,6 +87,8 @@ class TradePlanViewSet(viewsets.ModelViewSet):
             return RiskSummarySerializer
         if self.action == "analytics":
             return TradeAnalyticsSerializer
+        if self.action == "suggest":
+            return SuggestLevelsRequestSerializer
         return TradePlanDetailSerializer
 
     def perform_create(self, serializer):
@@ -90,12 +96,12 @@ class TradePlanViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status != TradeStatus.PLANNED:
+        if instance.status == TradeStatus.ACTIVE:
             return Response(
                 {
                     "error": {
                         "code": "invalid_state",
-                        "message": "Only PLANNED trades can be deleted.",
+                        "message": "Active trades cannot be deleted. Close the position first.",
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -208,6 +214,40 @@ class TradePlanViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK,
         )
 
+    @action(detail=True, methods=["post"], url_path="cancel")
+    def cancel(self, request, pk=None):
+        """
+        Cancel a planned trade.
+
+        Only allowed from PLANNED status. Sets status to CANCELLED.
+        """
+        trade_plan = self.get_object()
+
+        if trade_plan.status != TradeStatus.PLANNED:
+            return Response(
+                {
+                    "error": {
+                        "code": "invalid_state",
+                        "message": f"Cannot cancel a trade with status '{trade_plan.get_status_display()}'.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        trade_plan.status = TradeStatus.CANCELLED
+        trade_plan.save(update_fields=["status", "updated_at"])
+
+        logger.info(
+            "Trade plan #%d cancelled for %s.",
+            trade_plan.pk,
+            trade_plan.stock.ticker,
+        )
+
+        return Response(
+            TradePlanDetailSerializer(trade_plan).data,
+            status=status.HTTP_200_OK,
+        )
+
     @action(
         detail=False,
         methods=["post"],
@@ -248,6 +288,33 @@ class TradePlanViewSet(viewsets.ModelViewSet):
         summary = RiskManagerService.get_risk_summary(request.user)
         serializer = RiskSummarySerializer(summary)
         return Response(serializer.data)
+
+    @action(detail=False, methods=["post"], url_path="suggest")
+    def suggest(self, request):
+        """
+        Suggest stop-loss and target-price levels for a given stock and entry.
+        """
+        serializer = SuggestLevelsRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        ticker = serializer.validated_data["ticker"]
+        entry_price = serializer.validated_data["entry_price"]
+        setup_type = serializer.validated_data.get("setup_type") or None
+
+        try:
+            result = SuggestLevelsService.suggest(
+                ticker=ticker,
+                entry_price=entry_price,
+                setup_type=setup_type,
+            )
+        except (Stock.DoesNotExist, ValueError) as exc:
+            return Response(
+                {"error": {"code": "suggest_error", "message": str(exc)}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        response_serializer = SuggestLevelsResponseSerializer(result)
+        return Response(response_serializer.data)
 
     @action(detail=False, methods=["get"], url_path="analytics")
     def analytics(self, request):

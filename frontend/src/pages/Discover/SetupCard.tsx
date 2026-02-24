@@ -1,23 +1,34 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ConfidenceGauge, Button, InfoTip } from "@/components/ui";
 import MiniChart from "@/components/charts/MiniChart";
 import { useSetupChartData } from "@/api/endpoints";
+import { useInView } from "@/hooks/useInView";
 import WatchlistPicker from "@/components/WatchlistPicker";
 import { SETUP_TYPE_LABELS, SETUP_TYPE_COLORS } from "@/lib/constants";
 import type { Setup } from "@/types";
 
 interface SetupCardProps {
   setup: Setup;
-  onViewDetail: (setup: Setup) => void;
 }
 
 function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
-  const { data: chartData } = useSetupChartData(setupId);
+  const { ref, inView } = useInView<HTMLDivElement>();
+  const { data: chartData } = useSetupChartData(setupId, { enabled: inView });
 
-  if (!chartData || chartData.length === 0) {
+  if (!inView || !chartData) {
+    return (
+      <div ref={ref} className="flex h-[130px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
+        {inView && chartData === undefined ? null : (
+          <div className="h-4 w-24 animate-pulse rounded bg-[var(--bg-tertiary)]" />
+        )}
+      </div>
+    );
+  }
+
+  if (chartData.length === 0) {
     return (
       <div className="flex h-[130px] w-full items-center justify-center rounded bg-[var(--bg-tertiary)]">
         <span className="text-xs text-[var(--text-tertiary)]">No chart data</span>
@@ -44,7 +55,7 @@ function SetupMiniChart({ setupId, setup }: { setupId: number; setup: Setup }) {
   );
 }
 
-export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
+export default function SetupCard({ setup }: SetupCardProps) {
   const navigate = useNavigate();
   function handlePlanTrade(e: React.MouseEvent) {
     e.stopPropagation();
@@ -52,8 +63,8 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
   }
 
   return (
-    <motion.div
-      onClick={() => onViewDetail(setup)}
+    <m.div
+      onClick={() => navigate({ to: "/discover/$setupId", params: { setupId: String(setup.id) } })}
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className="group cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5 transition-colors hover:border-accent/30 hover:border-[var(--border-secondary)]"
@@ -148,6 +159,6 @@ export default function SetupCard({ setup, onViewDetail }: SetupCardProps) {
       >
         Plan Trade
       </Button>
-    </motion.div>
+    </m.div>
   );
 }

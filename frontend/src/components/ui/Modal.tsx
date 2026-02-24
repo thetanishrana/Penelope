@@ -1,5 +1,5 @@
 import { useEffect, useCallback, type ReactNode } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { overlayVariants, panelVariants } from "@/components/motion";
@@ -50,7 +50,7 @@ export default function Modal({
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           {/* Backdrop */}
-          <motion.div
+          <m.div
             variants={overlayVariants}
             initial="initial"
             animate="animate"
@@ -60,7 +60,7 @@ export default function Modal({
           />
 
           {/* Panel */}
-          <motion.div
+          <m.div
             variants={panelVariants}
             initial="initial"
             animate="animate"
@@ -92,7 +92,7 @@ export default function Modal({
 
             {/* Footer */}
             {footer && <div className="mt-4">{footer}</div>}
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>

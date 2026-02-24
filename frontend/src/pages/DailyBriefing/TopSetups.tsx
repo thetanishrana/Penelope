@@ -1,8 +1,8 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate, Link } from "@tanstack/react-router";
-import { ArrowRight, ChevronRight, Search } from "lucide-react";
+import { ArrowRight, ChevronRight, Crosshair, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ConfidenceGauge, Button, InfoTip } from "@/components/ui";
+import { ConfidenceGauge, Button, InfoTip, EmptyState } from "@/components/ui";
 import MiniChart from "@/components/charts/MiniChart";
 import { useSetupChartData } from "@/api/endpoints";
 import { SETUP_TYPE_LABELS, SETUP_TYPE_COLORS } from "@/lib/constants";
@@ -13,7 +13,13 @@ interface TopSetupsProps {
 }
 
 function SetupMiniChart({ setupId }: { setupId: number }) {
-  const { data: chartData } = useSetupChartData(setupId);
+  const { data: chartData, isLoading } = useSetupChartData(setupId);
+
+  if (isLoading) {
+    return (
+      <div className="h-[80px] w-full animate-pulse rounded bg-[var(--bg-tertiary)]" />
+    );
+  }
 
   if (!chartData || chartData.length === 0) {
     return (
@@ -38,7 +44,7 @@ function SetupCard({ setup }: { setup: Setup }) {
   const navigate = useNavigate();
 
   return (
-    <motion.div
+    <m.div
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className="flex w-72 shrink-0 flex-col rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4 transition-colors hover:border-[var(--border-secondary)]"
@@ -104,7 +110,7 @@ function SetupCard({ setup }: { setup: Setup }) {
           Plan Trade
         </Button>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -114,18 +120,21 @@ export default function TopSetups({ setups }: TopSetupsProps) {
   if (setups.length === 0) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
-        <h3 className="mb-4 text-lg font-semibold text-[var(--text-primary)]">
-          Top Setups Today
-        </h3>
-        <div className="flex flex-col items-center gap-3 py-4 text-center">
-          <Search className="h-8 w-8 text-[var(--text-tertiary)]" />
-          <p className="text-sm text-[var(--text-secondary)]">
-            No setups identified for today. Check back after the next scan.
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => browseNavigate({ to: "/discover" })}>
-            Browse All Setups
-          </Button>
+        <div className="mb-4 flex items-center gap-2">
+          <Crosshair className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Top Setups Today
+          </h3>
         </div>
+        <EmptyState
+          icon={Search}
+          title="No setups identified"
+          description="Check back after the next scan runs."
+          action={{
+            label: "Browse All Setups",
+            onClick: () => browseNavigate({ to: "/discover" }),
+          }}
+        />
       </div>
     );
   }
@@ -133,9 +142,12 @@ export default function TopSetups({ setups }: TopSetupsProps) {
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-          Top Setups Today
-        </h3>
+        <div className="flex items-center gap-2">
+          <Crosshair className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Top Setups Today
+          </h3>
+        </div>
         <Link
           to="/discover"
           className="flex items-center gap-1 text-sm font-medium text-accent hover:text-accent-light"
@@ -144,10 +156,15 @@ export default function TopSetups({ setups }: TopSetupsProps) {
           <ChevronRight className="h-4 w-4" />
         </Link>
       </div>
-      <div className="flex gap-4 overflow-x-auto pb-2">
-        {setups.slice(0, 5).map((setup) => (
-          <SetupCard key={setup.id} setup={setup} />
-        ))}
+      <div className="relative">
+        <div className="flex gap-4 overflow-x-auto pb-2">
+          {setups.slice(0, 5).map((setup) => (
+            <SetupCard key={setup.id} setup={setup} />
+          ))}
+        </div>
+        {setups.length > 2 && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[var(--bg-primary)] to-transparent" />
+        )}
       </div>
     </div>
   );

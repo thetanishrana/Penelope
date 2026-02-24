@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { ArrowUpDown, Inbox } from "lucide-react";
+import { m } from "framer-motion";
+import { ArrowUpDown, LineChart } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ui";
 import { staggerContainer, staggerItem } from "@/components/motion";
 import WatchlistItemRow from "./WatchlistItemRow";
+import WatchlistSummaryBar from "./WatchlistSummaryBar";
 import type { WatchlistItem } from "@/types";
 
 interface WatchlistItemListProps {
@@ -12,7 +14,7 @@ interface WatchlistItemListProps {
   isLoading: boolean;
 }
 
-type SortField = "ticker" | "sector";
+type SortField = "ticker" | "latest_close" | "change_percent" | "latest_volume" | "performance_since_added";
 type SortDir = "asc" | "desc";
 
 export default function WatchlistItemList({
@@ -28,7 +30,7 @@ export default function WatchlistItemList({
       setSortDir(sortDir === "asc" ? "desc" : "asc");
     } else {
       setSortField(field);
-      setSortDir("asc");
+      setSortDir(field === "ticker" ? "asc" : "desc");
     }
   }
 
@@ -38,8 +40,17 @@ export default function WatchlistItemList({
       case "ticker":
         cmp = a.stock.ticker.localeCompare(b.stock.ticker);
         break;
-      case "sector":
-        cmp = (a.stock.sector || "").localeCompare(b.stock.sector || "");
+      case "latest_close":
+        cmp = (a.latest_close ?? 0) - (b.latest_close ?? 0);
+        break;
+      case "change_percent":
+        cmp = (a.change_percent ?? 0) - (b.change_percent ?? 0);
+        break;
+      case "latest_volume":
+        cmp = (a.latest_volume ?? 0) - (b.latest_volume ?? 0);
+        break;
+      case "performance_since_added":
+        cmp = (a.performance_since_added ?? 0) - (b.performance_since_added ?? 0);
         break;
     }
     return sortDir === "asc" ? cmp : -cmp;
@@ -60,37 +71,41 @@ export default function WatchlistItemList({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-12 text-center">
-        <Inbox className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
-        <p className="font-medium text-[var(--text-primary)]">
-          No stocks in this watchlist
-        </p>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Use the search below to add stocks.
-        </p>
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
+        <EmptyState
+          icon={LineChart}
+          title="Your watchlist is empty"
+          description="Search above to add stocks and start tracking."
+        />
       </div>
     );
   }
 
+  const columns: { field: SortField | null; label: string }[] = [
+    { field: "ticker", label: "Stock" },
+    { field: null, label: "20D Chart" },
+    { field: "latest_close", label: "Price" },
+    { field: "latest_volume", label: "Volume" },
+    { field: null, label: "Signals" },
+    { field: "performance_since_added", label: "Since Added" },
+    { field: null, label: "" },
+  ];
+
   return (
-    <>
+    <div className="space-y-3">
+      {/* Summary Bar */}
+      <WatchlistSummaryBar items={items} />
+
       {/* Desktop Table */}
       <div className="hidden overflow-x-auto rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] md:block">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-[var(--border-primary)]">
-              {[
-                { field: "ticker" as SortField, label: "Ticker" },
-                { field: null, label: "Name" },
-                { field: "sector" as SortField, label: "Sector" },
-                { field: null, label: "Alert Above" },
-                { field: null, label: "Alert Below" },
-                { field: null, label: "Actions" },
-              ].map((col, idx) => (
+              {columns.map((col) => (
                 <th
-                  key={idx}
+                  key={col.label || "actions"}
                   className={cn(
-                    "px-4 py-3 text-left font-medium text-[var(--text-secondary)]",
+                    "px-4 py-2.5 text-left text-xs font-medium text-[var(--text-secondary)]",
                     col.field &&
                       "cursor-pointer select-none hover:text-[var(--text-primary)]",
                   )}
@@ -120,22 +135,22 @@ export default function WatchlistItemList({
       </div>
 
       {/* Mobile Cards */}
-      <motion.div
+      <m.div
         variants={staggerContainer}
         initial="initial"
         animate="animate"
-        className="space-y-3 md:hidden"
+        className="space-y-2 md:hidden"
       >
         {sortedItems.map((item) => (
-          <motion.div key={item.id} variants={staggerItem}>
+          <m.div key={item.id} variants={staggerItem}>
             <WatchlistItemRow
               item={item}
               watchlistId={watchlistId}
               view="card"
             />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
-    </>
+      </m.div>
+    </div>
   );
 }

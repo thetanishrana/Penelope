@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.market_data.models import Stock
 from apps.market_data.serializers import StockListSerializer
+from apps.setups.models import Setup
 from apps.setups.serializers import SetupListSerializer
 from apps.trades.models import TradePlan, TradeStatus
 from apps.trades.services.position_sizing import PositionSizingService
@@ -33,11 +34,15 @@ class TradePlanListSerializer(serializers.ModelSerializer):
             "stop_loss",
             "target_price",
             "shares",
+            "risk_amount",
             "risk_reward_ratio",
             "status",
+            "actual_entry_price",
+            "actual_exit_price",
             "actual_pnl",
             "notes",
             "created_at",
+            "updated_at",
         ]
         read_only_fields = fields
 
@@ -100,9 +105,20 @@ class TradePlanCreateSerializer(serializers.Serializer):
         required=False,
         help_text="Override user's default risk percent.",
     )
+    setup_id = serializers.IntegerField(
+        required=False,
+        help_text="Optional setup ID to associate with this trade plan.",
+    )
     notes = serializers.CharField(required=False, default="", allow_blank=True)
 
     def validate(self, attrs):
+        # Reject zero/negative prices
+        for field in ("entry_price", "stop_loss", "target_price"):
+            if attrs[field] <= 0:
+                raise serializers.ValidationError(
+                    {field: f"{field.replace('_', ' ').title()} must be positive."}
+                )
+
         # Resolve the stock
         stock_ticker = attrs.get("stock_ticker")
         stock_id = attrs.get("stock_id")
@@ -139,6 +155,16 @@ class TradePlanCreateSerializer(serializers.Serializer):
                 {"target_price": "Target price must be greater than entry price."}
             )
 
+        # Resolve optional setup
+        setup_id = attrs.pop("setup_id", None)
+        if setup_id is not None:
+            try:
+                attrs["setup"] = Setup.objects.get(pk=setup_id)
+            except Setup.DoesNotExist:
+                raise serializers.ValidationError(
+                    {"setup_id": f"Setup with id '{setup_id}' not found."}
+                )
+
         return attrs
 
     def create(self, validated_data):
@@ -150,17 +176,26 @@ class TradePlanCreateSerializer(serializers.Serializer):
         risk_percent = validated_data.get("risk_percent") or user.default_risk_percent
         notes = validated_data.get("notes", "")
 
-        sizing = PositionSizingService.calculate_position_size(
-            account_size=user.account_size,
-            risk_percent=risk_percent,
-            entry_price=entry_price,
-            stop_loss=stop_loss,
-            target_price=target_price,
-        )
+        try:
+            sizing = PositionSizingService.calculate_position_size(
+                account_size=user.account_size,
+                risk_percent=risk_percent,
+                entry_price=entry_price,
+                stop_loss=stop_loss,
+                target_price=target_price,
+            )
+        except ValueError as exc:
+            raise serializers.ValidationError({"detail": str(exc)})
+
+        if sizing["shares"] == 0:
+            raise serializers.ValidationError(
+                {"shares": "Account too small to afford even 1 share at this risk level."}
+            )
 
         trade_plan = TradePlan.objects.create(
             user=user,
             stock=stock,
+            setup=validated_data.get("setup"),
             entry_price=entry_price,
             stop_loss=stop_loss,
             target_price=target_price,
@@ -238,6 +273,9 @@ class TradePlanUpdateSerializer(serializers.ModelSerializer):
 
         return instance
 
+    def to_representation(self, instance):
+        return TradePlanDetailSerializer(instance).data
+
 
 class ActivateSerializer(serializers.Serializer):
     """Serializer for the activate action -- requires actual entry price."""
@@ -245,6 +283,11 @@ class ActivateSerializer(serializers.Serializer):
     actual_entry_price = serializers.DecimalField(
         max_digits=10, decimal_places=4, required=True
     )
+
+    def validate_actual_entry_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Actual entry price must be positive.")
+        return value
 
 
 class CloseSerializer(serializers.Serializer):
@@ -254,6 +297,11 @@ class CloseSerializer(serializers.Serializer):
         max_digits=10, decimal_places=4, required=True
     )
     notes = serializers.CharField(required=False, default="", allow_blank=True)
+
+    def validate_actual_exit_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Actual exit price must be positive.")
+        return value
 
 
 class RiskSummarySerializer(serializers.Serializer):
@@ -286,3 +334,25 @@ class TradeAnalyticsSerializer(serializers.Serializer):
     performance_by_setup = serializers.DictField()
     performance_by_sector = serializers.DictField()
     equity_curve = serializers.ListField(child=serializers.DictField())
+
+
+class SuggestLevelsRequestSerializer(serializers.Serializer):
+    """Serializer for the suggest-levels request."""
+
+    ticker = serializers.CharField(max_length=10)
+    entry_price = serializers.DecimalField(max_digits=10, decimal_places=4)
+    setup_type = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def validate_entry_price(self, value):
+        if value <= 0:
+            raise serializers.ValidationError("Entry price must be positive.")
+        return value
+
+
+class SuggestLevelsResponseSerializer(serializers.Serializer):
+    """Serializer for the suggest-levels response."""
+
+    suggested_stop = serializers.DecimalField(max_digits=10, decimal_places=4)
+    suggested_target = serializers.DecimalField(max_digits=10, decimal_places=4)
+    stop_reasoning = serializers.CharField()
+    target_reasoning = serializers.CharField()

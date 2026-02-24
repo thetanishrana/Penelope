@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import {
   Search,
   LayoutDashboard,
@@ -20,6 +20,10 @@ export default function CommandPalette() {
   const { startTour } = useGuidanceStore();
   const inputRef = useRef<HTMLInputElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+
+  const handleOpen = useCallback(() => {
+    setActiveIndex(0);
+  }, []);
 
   const commands: Command[] = [
     {
@@ -70,18 +74,11 @@ export default function CommandPalette() {
   ];
 
   const { isOpen, close, search, setSearch, filtered } =
-    useCommandPalette(commands);
+    useCommandPalette(commands, handleOpen);
 
   useEffect(() => {
-    if (isOpen) {
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
+    if (isOpen) inputRef.current?.focus();
   }, [isOpen]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [search]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
@@ -120,9 +117,9 @@ export default function CommandPalette() {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[70]" onKeyDown={handleKeyDown}>
+        <div className="fixed inset-0 z-[70]" role="dialog" aria-label="Command palette" onKeyDown={handleKeyDown}>
           {/* Backdrop */}
-          <motion.div
+          <m.div
             variants={overlayVariants}
             initial="initial"
             animate="animate"
@@ -133,7 +130,7 @@ export default function CommandPalette() {
 
           {/* Panel */}
           <div className="flex items-start justify-center pt-[20vh] px-4">
-            <motion.div
+            <m.div
               variants={panelVariants}
               initial="initial"
               animate="animate"
@@ -147,7 +144,7 @@ export default function CommandPalette() {
                   ref={inputRef}
                   type="text"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setActiveIndex(0); }}
                   placeholder="Type a command or search..."
                   className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
                 />
@@ -202,7 +199,7 @@ export default function CommandPalette() {
                   <span className="ml-2">to select</span>
                 </p>
               </div>
-            </motion.div>
+            </m.div>
           </div>
         </div>
       )}

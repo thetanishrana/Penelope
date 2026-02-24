@@ -24,6 +24,7 @@ class BarData:
     low: Decimal
     close: Decimal
     volume: int
+    ticker: str = ""
 
 
 @dataclass

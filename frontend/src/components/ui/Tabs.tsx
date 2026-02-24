@@ -1,3 +1,4 @@
+import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 export interface Tab {
@@ -14,23 +15,30 @@ export interface TabsProps {
 
 export default function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
-    <div className="flex gap-1 rounded-lg bg-[var(--bg-secondary)] p-1">
+    <div className="flex gap-1">
       {tabs.map((tab) => (
         <button
           key={tab.value}
           onClick={() => onChange(tab.value)}
           className={cn(
-            "flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors",
+            "relative flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors",
             value === tab.value
-              ? "bg-[var(--bg-card)] text-[var(--text-primary)]"
+              ? "text-[var(--text-primary)]"
               : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]",
           )}
         >
-          {tab.label}
+          {value === tab.value && (
+            <m.div
+              layoutId="tab-indicator"
+              className="absolute inset-0 rounded-md bg-[var(--bg-card)]"
+              transition={{ type: "spring", damping: 25, stiffness: 300 }}
+            />
+          )}
+          <span className="relative">{tab.label}</span>
           {tab.count !== undefined && tab.count > 0 && (
             <span
               className={cn(
-                "rounded-full px-1.5 py-0.5 text-xs",
+                "relative rounded-full px-1.5 py-0.5 text-xs",
                 value === tab.value
                   ? "bg-accent/10 text-accent"
                   : "bg-[var(--bg-tertiary)] text-[var(--text-tertiary)]",

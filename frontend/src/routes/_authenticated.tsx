@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { LazyMotion, domMax, m, AnimatePresence } from "framer-motion";
 import { AppShell } from "@/components/layout/AppShell";
 import { pageVariants } from "@/components/motion";
 import { useAuthStore } from "@/stores/authStore";
@@ -21,18 +21,21 @@ function AuthenticatedLayout() {
   const matchId = Route.useMatch({ select: (m) => m.id });
 
   return (
-    <AppShell>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={matchId}
-          variants={pageVariants}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-        >
-          <Outlet />
-        </motion.div>
-      </AnimatePresence>
-    </AppShell>
+    <LazyMotion features={domMax} strict>
+      <AppShell>
+        <AnimatePresence mode="wait">
+          <m.div
+            key={matchId}
+            className="h-full"
+            variants={pageVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+          >
+            <Outlet />
+          </m.div>
+        </AnimatePresence>
+      </AppShell>
+    </LazyMotion>
   );
 }

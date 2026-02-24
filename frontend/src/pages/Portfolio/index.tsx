@@ -5,7 +5,6 @@ import { Tabs, PageHeader } from "@/components/ui";
 import RiskSummary from "./RiskSummary";
 import PlanList from "./PlanList";
 import AnalyticsDashboard from "./AnalyticsDashboard";
-import type { TradeStatus } from "@/types";
 
 type TabValue = "all" | "PLANNED" | "ACTIVE" | "closed" | "analytics";
 
@@ -20,31 +19,24 @@ const TABS: { value: string; label: string }[] = [
 export default function Portfolio() {
   const [activeTab, setActiveTab] = useState<TabValue>("all");
 
-  const statusFilter: TradeStatus | undefined =
-    activeTab === "all"
-      ? undefined
-      : activeTab === "closed"
-        ? undefined
-        : activeTab === "analytics"
-          ? undefined
-          : (activeTab as TradeStatus);
-
-  const { data, isLoading, error } = useTradePlans(
-    statusFilter ? { status: statusFilter } : undefined,
-  );
-
-  const plans = data?.results ?? [];
-  const filteredPlans =
-    activeTab === "closed"
-      ? plans.filter(
-          (p) =>
-            p.status === "CLOSED_WIN" ||
-            p.status === "CLOSED_LOSS" ||
-            p.status === "CANCELLED",
-        )
-      : plans;
+  const { data, isLoading, error } = useTradePlans();
 
   const allPlans = data?.results ?? [];
+
+  const filteredPlans =
+    activeTab === "all"
+      ? allPlans
+      : activeTab === "closed"
+        ? allPlans.filter(
+            (p) =>
+              p.status === "CLOSED_WIN" ||
+              p.status === "CLOSED_LOSS" ||
+              p.status === "CANCELLED",
+          )
+        : activeTab === "analytics"
+          ? allPlans
+          : allPlans.filter((p) => p.status === activeTab);
+
   const plannedCount = allPlans.filter((p) => p.status === "PLANNED").length;
   const activeCount = allPlans.filter((p) => p.status === "ACTIVE").length;
   const closedCount = allPlans.filter(

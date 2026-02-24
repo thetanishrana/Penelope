@@ -1,5 +1,7 @@
 import type { SetupType, TradeStatus } from "@/types";
 
+export const DISCOVER_PAGE_SIZE = 20;
+
 export const SETUP_TYPE_LABELS: Record<SetupType, string> = {
   PULLBACK_MA: "Pullback MA",
   BREAKOUT: "Breakout",
@@ -7,6 +9,7 @@ export const SETUP_TYPE_LABELS: Record<SetupType, string> = {
   BULLISH_ENGULFING: "Bullish Engulfing",
   BEARISH_ENGULFING: "Bearish Engulfing",
   BREAKDOWN: "Breakdown",
+  EPISODIC_PIVOT: "Episodic Pivot",
 };
 
 export const SETUP_TYPE_COLORS: Record<SetupType, string> = {
@@ -16,6 +19,7 @@ export const SETUP_TYPE_COLORS: Record<SetupType, string> = {
   BULLISH_ENGULFING: "bg-emerald-500/10 text-emerald-500",
   BEARISH_ENGULFING: "bg-rose-500/10 text-rose-500",
   BREAKDOWN: "bg-rose-500/10 text-rose-500",
+  EPISODIC_PIVOT: "bg-violet-500/10 text-violet-500",
 };
 
 export const STATUS_CONFIG: Record<

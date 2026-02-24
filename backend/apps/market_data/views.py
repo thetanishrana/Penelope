@@ -2,12 +2,11 @@
 Views for the market_data app.
 
 Provides read-only endpoints for stocks and daily bars, a real-time market
-indices endpoint backed by yfinance, and a public health-check endpoint.
+indices endpoint via the configured provider, and a public health-check endpoint.
 """
 
 import logging
 from datetime import date, timedelta
-from decimal import Decimal
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -21,6 +20,7 @@ from rest_framework.views import APIView
 from apps.briefings.models import Catalyst
 from apps.briefings.serializers import CatalystSerializer
 from apps.market_data.models import DailyBar, Stock
+from apps.market_data.services.ingestion import DataIngestionService
 from apps.market_data.serializers import (
     DailyBarSerializer,
     MarketIndexSerializer,
@@ -52,6 +52,7 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         "sector": ["exact"],
         "exchange": ["exact"],
         "is_active": ["exact"],
+        "is_sp500": ["exact"],
     }
     search_fields = ["ticker", "name"]
     ordering_fields = ["ticker", "name", "market_cap", "sector"]
@@ -91,14 +92,56 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        bars = DailyBar.objects.filter(
-            stock=stock,
-            time__gte=start_date,
-            time__lte=end_date,
-        ).order_by("time")
+        bars = (
+            DailyBar.objects.filter(
+                stock=stock,
+                time__gte=start_date,
+                time__lte=end_date,
+            )
+            .select_related("stock")
+            .order_by("time")
+        )
 
         serializer = DailyBarSerializer(bars, many=True)
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="fetch-bars")
+    def fetch_bars(self, request, ticker=None):
+        """
+        On-demand fetch of historical bars for a single stock.
+
+        Uses the requesting user's Polygon API key.
+        Idempotent: if bars already exist, returns 200 with bars_fetched=0.
+        """
+        from apps.market_data.services.providers.factory import NoAPIKeyError
+
+        stock = self.get_object()
+
+        if DailyBar.objects.filter(stock=stock).exists():
+            return Response({"bars_fetched": 0, "indicators_computed": 0})
+
+        # Use the requesting user's API key for on-demand fetches.
+        api_key = getattr(request.user, "polygon_api_key", "") or ""
+        if not api_key:
+            return Response(
+                {"error": {"code": "no_api_key", "message": "Please add your Polygon.io API key in Profile settings."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = DataIngestionService(api_key=api_key).fetch_bars_for_stock(stock)
+            return Response(result, status=status.HTTP_201_CREATED)
+        except NoAPIKeyError:
+            return Response(
+                {"error": {"code": "no_api_key", "message": "Invalid or missing Polygon API key."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except Exception:
+            logger.exception("On-demand bar fetch failed for %s.", stock.ticker)
+            return Response(
+                {"error": {"code": "external_api_error", "message": "Failed to fetch market data from provider."}},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
     @action(detail=True, methods=["get"], url_path="catalysts")
     def catalysts(self, request, ticker=None):
@@ -123,11 +166,16 @@ class MarketIndicesView(APIView):
     """
     Fetch current market index data for S&P 500, NASDAQ, and VIX.
 
-    Responses are cached in Redis for 5 minutes to reduce external API calls.
+    Responses are cached in Redis for 5 minutes.  When the provider is
+    unavailable, falls back to the last successful fetch (stale cache
+    with 24-hour TTL) so the frontend always shows closing data.
     """
 
     CACHE_KEY = "market_indices_data"
     CACHE_TIMEOUT = 300  # 5 minutes
+
+    STALE_CACHE_KEY = "market_indices_stale"
+    STALE_CACHE_TIMEOUT = 86400  # 24 hours
 
     INDEX_TICKERS = {
         "^GSPC": "S&P 500",
@@ -141,54 +189,45 @@ class MarketIndicesView(APIView):
             return Response(cached)
 
         try:
-            import yfinance as yf
+            from apps.market_data.services.providers.factory import (
+                NoAPIKeyError,
+                get_provider_for_user,
+                get_system_provider,
+            )
 
-            indices_data = []
-            for symbol, name in self.INDEX_TICKERS.items():
-                ticker = yf.Ticker(symbol)
-                info = ticker.fast_info
+            try:
+                provider = get_system_provider()
+            except NoAPIKeyError:
+                provider = get_provider_for_user(request.user)
+            quotes = provider.get_index_quotes(list(self.INDEX_TICKERS.keys()))
 
-                current_price = getattr(info, "last_price", None) or 0
-                previous_close = getattr(info, "previous_close", None) or 0
-
-                change = Decimal(str(current_price)) - Decimal(str(previous_close))
-                change_percent = (
-                    (change / Decimal(str(previous_close)) * Decimal("100")).quantize(
-                        Decimal("0.01")
-                    )
-                    if previous_close
-                    else Decimal("0")
-                )
-
-                indices_data.append(
-                    {
-                        "symbol": symbol,
-                        "name": name,
-                        "price": Decimal(str(current_price)).quantize(Decimal("0.01")),
-                        "change": change.quantize(Decimal("0.01")),
-                        "change_percent": change_percent,
-                    }
-                )
+            indices_data = [
+                {
+                    "symbol": q.symbol,
+                    "name": self.INDEX_TICKERS.get(q.symbol, q.name),
+                    "price": q.price,
+                    "change": q.change,
+                    "change_percent": q.change_percent,
+                }
+                for q in quotes
+            ]
 
             serializer = MarketIndexSerializer(indices_data, many=True)
             response_data = serializer.data
 
             cache.set(self.CACHE_KEY, response_data, self.CACHE_TIMEOUT)
+            cache.set(self.STALE_CACHE_KEY, response_data, self.STALE_CACHE_TIMEOUT)
 
             return Response(response_data)
 
-        except ImportError:
-            logger.error("yfinance is not installed.")
-            return Response(
-                {"error": {"code": "service_unavailable", "message": "Market data service unavailable."}},
-                status=status.HTTP_503_SERVICE_UNAVAILABLE,
-            )
         except Exception:
-            logger.exception("Failed to fetch market index data.")
-            return Response(
-                {"error": {"code": "external_api_error", "message": "Failed to fetch market index data."}},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
+            logger.exception("Failed to fetch live market index data, trying stale cache.")
+
+            stale = cache.get(self.STALE_CACHE_KEY)
+            if stale is not None:
+                return Response(stale)
+
+            return Response([])
 
 
 class HealthCheckView(APIView):

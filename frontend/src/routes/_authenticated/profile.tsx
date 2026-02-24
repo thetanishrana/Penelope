@@ -1,12 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { lazy, Suspense } from "react";
-
-const Profile = lazy(() => import("@/pages/Profile"));
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated/profile")({
-  component: () => (
-    <Suspense fallback={null}>
-      <Profile />
-    </Suspense>
-  ),
+  beforeLoad: () => {
+    throw redirect({ to: "/settings" });
+  },
 });

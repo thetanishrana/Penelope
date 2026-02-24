@@ -32,14 +32,8 @@ def ingest_daily_bars(self, target_date_str: Optional[str] = None) -> dict:
     """
     Ingest daily OHLCV bars for all active stocks, then fan out indicator
     computation tasks.
-
-    Parameters
-    ----------
-    target_date_str : str, optional
-        ISO-formatted date string (``YYYY-MM-DD``).  When omitted the
-        service defaults to today.
     """
-    from apps.market_data.services.ingestion import DataIngestionService
+    from apps.market_data.services.providers.factory import NoAPIKeyError
 
     target_date: Optional[date] = None
     if target_date_str:
@@ -50,8 +44,14 @@ def ingest_daily_bars(self, target_date_str: Optional[str] = None) -> dict:
                 "Invalid date string '%s' -- falling back to today.", target_date_str
             )
 
-    service = DataIngestionService()
-    result = service.ingest_daily_bars(target_date=target_date)
+    try:
+        from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+        service = PolygonGroupedDailyService()
+        result = service.ingest(target_date=target_date, refresh_type="MANUAL")
+    except NoAPIKeyError:
+        logger.warning("No Polygon API key available — skipping daily bar ingestion.")
+        return {"total_bars": 0, "errors": 0, "status": "no_api_key"}
 
     # Fan out indicator computation for all active stocks.
     _fan_out_indicator_tasks()
@@ -70,11 +70,6 @@ def ingest_daily_bars(self, target_date_str: Optional[str] = None) -> dict:
 def compute_indicators_for_stock(self, stock_id: int) -> dict:
     """
     Compute all technical indicators for a single stock.
-
-    Parameters
-    ----------
-    stock_id : int
-        Primary key of the :class:`Stock` to process.
     """
     from apps.market_data.services.indicators import IndicatorService
 
@@ -104,11 +99,6 @@ def compute_indicators_for_stock(self, stock_id: int) -> dict:
 def compute_indicators_batch(self, stock_ids: list[int]) -> dict:
     """
     Compute indicators for a batch of stock IDs.
-
-    Parameters
-    ----------
-    stock_ids : list[int]
-        Primary keys of the stocks to process.
     """
     from apps.market_data.services.indicators import IndicatorService
 
@@ -168,6 +158,45 @@ def _build_indicator_chord_chunks() -> list[list[int]]:
 
 
 # ------------------------------------------------------------------
+# Open refresh (morning, bars + indicators only)
+# ------------------------------------------------------------------
+
+
+@shared_task(
+    name="apps.market_data.tasks.trigger_open_refresh",
+    bind=True,
+    max_retries=0,
+    acks_late=True,
+    ignore_result=True,
+)
+def trigger_open_refresh(self, target_date_str: Optional[str] = None) -> None:
+    """
+    Morning refresh: ingest bars + compute indicators (no setup discovery).
+    """
+    from apps.market_data.services.providers.factory import NoAPIKeyError
+
+    target_date: Optional[date] = None
+    if target_date_str:
+        try:
+            target_date = datetime.strptime(target_date_str, "%Y-%m-%d").date()
+        except ValueError:
+            logger.error("Invalid date string '%s' -- falling back to today.", target_date_str)
+
+    try:
+        from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+        service = PolygonGroupedDailyService()
+        result = service.ingest(target_date=target_date, refresh_type="OPEN")
+    except NoAPIKeyError:
+        logger.warning("No Polygon API key available — skipping open refresh.")
+        return
+
+    logger.info("Open refresh ingestion complete: %s", result)
+
+    _fan_out_indicator_tasks()
+
+
+# ------------------------------------------------------------------
 # Pipeline orchestration
 # ------------------------------------------------------------------
 
@@ -183,11 +212,8 @@ def trigger_daily_pipeline(self, target_date_str: Optional[str] = None) -> None:
     """
     Daily post-market pipeline: ingest bars, compute indicators, then
     run setup discovery and price alert checks in parallel.
-
-    Replaces three independent beat entries with a single chained
-    pipeline so downstream tasks never run on stale data.
     """
-    from apps.market_data.services.ingestion import DataIngestionService
+    from apps.market_data.services.providers.factory import NoAPIKeyError
 
     target_date: Optional[date] = None
     if target_date_str:
@@ -196,9 +222,15 @@ def trigger_daily_pipeline(self, target_date_str: Optional[str] = None) -> None:
         except ValueError:
             logger.error("Invalid date string '%s' -- falling back to today.", target_date_str)
 
-    # Ingest OHLCV bars synchronously within this task.
-    service = DataIngestionService()
-    result = service.ingest_daily_bars(target_date=target_date)
+    try:
+        from apps.market_data.services.grouped_ingestion import PolygonGroupedDailyService
+
+        service = PolygonGroupedDailyService()
+        result = service.ingest(target_date=target_date, refresh_type="CLOSE")
+    except NoAPIKeyError:
+        logger.warning("No Polygon API key available — skipping daily pipeline.")
+        return
+
     logger.info("Ingestion complete: %s", result)
 
     # Build indicator batch tasks and chain downstream work.
@@ -248,3 +280,56 @@ def check_price_alerts_sig():
     from celery import signature
 
     return signature("apps.watchlists.tasks.check_price_alerts", immutable=True)
+
+
+# ------------------------------------------------------------------
+# Market indices cache warm-up
+# ------------------------------------------------------------------
+
+
+@shared_task(
+    name="apps.market_data.tasks.warm_market_indices_cache",
+    bind=True,
+    max_retries=2,
+    default_retry_delay=30,
+    acks_late=True,
+    ignore_result=True,
+)
+def warm_market_indices_cache(self) -> None:
+    """
+    Pre-warm the Redis cache for the ``/api/v1/market-data/indices/`` endpoint.
+
+    Uses the system provider (admin user's key or env var fallback).
+    """
+    from django.core.cache import cache
+
+    from apps.market_data.serializers import MarketIndexSerializer
+    from apps.market_data.services.providers.factory import NoAPIKeyError, get_system_provider
+
+    INDEX_TICKERS = {"^GSPC": "S&P 500", "^IXIC": "NASDAQ Composite", "^VIX": "VIX"}
+
+    try:
+        provider = get_system_provider()
+        quotes = provider.get_index_quotes(list(INDEX_TICKERS.keys()))
+
+        indices_data = [
+            {
+                "symbol": q.symbol,
+                "name": INDEX_TICKERS.get(q.symbol, q.name),
+                "price": q.price,
+                "change": q.change,
+                "change_percent": q.change_percent,
+            }
+            for q in quotes
+        ]
+
+        serializer = MarketIndexSerializer(indices_data, many=True)
+        cache.set("market_indices_data", serializer.data, 300)
+        cache.set("market_indices_stale", serializer.data, 86400)
+
+        logger.info("Market indices cache warmed: %d indices.", len(indices_data))
+    except NoAPIKeyError:
+        logger.warning("No Polygon API key available — skipping market indices cache warm-up.")
+    except Exception as exc:
+        logger.exception("Failed to warm market indices cache.")
+        raise self.retry(exc=exc)

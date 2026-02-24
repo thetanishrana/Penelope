@@ -35,6 +35,12 @@ class User(AbstractUser):
         default=False,
         help_text="Whether the user has finished the onboarding flow.",
     )
+    polygon_api_key = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="User's personal Polygon.io API key.",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -9,11 +9,13 @@
 Penelope is a swing trading assistant for part-time traders (6–18 months experience) who currently stitch together 4–6 disconnected tools (Finviz, TradingView, spreadsheets, broker platforms, news feeds) to execute what is fundamentally one workflow. Penelope consolidates this into a single platform with a 15-minute daily workflow constraint.
 
 ### Core Features (Build Order)
+
 1. **Daily Briefing** — Personalized morning summary with portfolio status, overnight moves, and top setups
 2. **Setup Discovery** — Rules-based scoring engine that scans the market and surfaces swing trade candidates
 3. **Trade Planning** — Auto-suggested stop-loss, position sizing, and risk/reward visualization
 
 ### Tech Stack
+
 - **Backend**: Django (Python 3.11+), Django REST Framework
 - **Frontend**: React, TypeScript
 - **Database**: PostgreSQL
@@ -25,69 +27,88 @@ Penelope is a swing trading assistant for part-time traders (6–18 months exper
 ## 2. Data Source: Polygon.io Free Tier
 
 ### Why Polygon (and Only Polygon)
+
 This is a portfolio project. Using a single provider eliminates multi-API stitching complexity while still demonstrating professional data pipeline architecture. Polygon was chosen because:
+
 - The **Grouped Daily endpoint** returns OHLCV for every US stock in a single API call
 - Free tier includes historical data, reference data, and basic technical indicators
 - Well-documented REST API with official Python client
 - Used by production companies (Revolut, Google, Kraken)
 
 ### Free Tier Constraints
-| Constraint | Value |
-|---|---|
-| Rate Limit | 5 API calls per minute |
-| Data Recency | End-of-day (delayed, not real-time) |
-| Historical Depth | Available on free tier (exact depth may vary) |
+
+
+| Constraint          | Value                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| Rate Limit          | 5 API calls per minute                                                                            |
+| Data Recency        | End-of-day (delayed, not real-time)                                                               |
+| Historical Depth    | Available on free tier (exact depth may vary)                                                     |
 | Endpoints Available | Aggregates, Grouped Daily, Previous Close, Ticker Details, Splits, Dividends, SMA, EMA, RSI, MACD |
-| Real-time Streaming | Not available on free tier |
-| News/Sentiment | Not available on free tier |
+| Real-time Streaming | Not available on free tier                                                                        |
+| News/Sentiment      | Not available on free tier                                                                        |
+
 
 ### Key Endpoints Used
 
 #### Grouped Daily (Bars) — Primary Data Source
+
 ```
 GET /v2/aggs/grouped/locale/us/market/stocks/{date}
 ```
+
 Returns daily OHLCV + VWAP for **every US stock** in one call. This is the backbone of the pipeline.
 
 Response fields per ticker: `T` (ticker), `o` (open), `h` (high), `l` (low), `c` (close), `v` (volume), `vw` (VWAP), `t` (timestamp), `n` (number of trades).
 
 #### Aggregates (Bars) — Per-Ticker Historical
+
 ```
 GET /v2/aggs/ticker/{ticker}/range/{multiplier}/{timespan}/{from}/{to}
 ```
+
 Used for historical backfill of individual tickers. Supports `day`, `hour`, `minute` timespans.
 
 #### Previous Close
+
 ```
 GET /v2/aggs/ticker/{ticker}/prev
 ```
+
 Returns the previous day's OHLCV for a single ticker.
 
 #### Ticker Details
+
 ```
 GET /v3/reference/tickers/{ticker}
 ```
+
 Returns metadata: name, market cap, SIC code, locale, primary exchange, etc.
 
 #### Reference Tickers (List)
+
 ```
 GET /v3/reference/tickers?market=stocks&active=true&limit=1000
 ```
+
 Paginated endpoint to retrieve all active tickers. Use to build and maintain the ticker universe.
 
 #### Technical Indicators (SMA, EMA, RSI, MACD)
+
 ```
 GET /v1/indicators/sma/{ticker}
 GET /v1/indicators/ema/{ticker}
 GET /v1/indicators/rsi/{ticker}
 GET /v1/indicators/macd/{ticker}
 ```
+
 Available on free tier but consume API calls. **Recommendation**: Compute indicators locally with `pandas-ta` instead to conserve rate limits. Only use these endpoints for validation/spot-checking.
 
 ### Python Client
+
 ```bash
 pip install polygon-api-client
 ```
+
 ```python
 from polygon import RESTClient
 
@@ -111,13 +132,16 @@ aggs = client.get_aggs(
 ## 3. Data Scope: S&P 500
 
 ### Why S&P 500 Only
+
 - 500 tickers is manageable within the 5 calls/min rate limit for per-ticker operations
 - Covers the most liquid, widely-traded stocks — ideal for swing trading
 - Reduces data storage, computation time, and pipeline complexity
 - Sufficient for a portfolio project demonstration
 
 ### Maintaining the S&P 500 List
+
 The S&P 500 constituent list changes periodically (additions/removals). Options for maintaining the list:
+
 1. **Static list**: Hardcode the current S&P 500 tickers as a fixture/seed. Update manually when constituents change. Simplest for a portfolio project.
 2. **Wikipedia scrape**: Scrape the S&P 500 constituent list from Wikipedia's table (well-structured, updated frequently). Run as a periodic job.
 3. **Polygon reference data**: Use the `/v3/reference/tickers` endpoint filtered by exchange, then cross-reference with a known S&P 500 list.
@@ -129,11 +153,14 @@ The S&P 500 constituent list changes periodically (additions/removals). Options 
 ## 4. Refresh Strategy: Open + Close
 
 ### Design Decision
+
 Two refreshes per trading day:
+
 1. **Open Refresh** — ~10:00 AM ET (30 min after market open, letting opening volatility settle)
 2. **Close Refresh** — ~4:15 PM ET (15 min after close, ensuring closing auction data is finalized)
 
 ### Why This Works
+
 - Swing traders check the morning to see how positions opened and whether overnight gaps changed anything
 - They check after close to scan for new setups and evaluate the full daily candle
 - Two snapshots capture the complete daily story: "how did it open?" and "how did it close?"
@@ -141,12 +168,14 @@ Two refreshes per trading day:
 - No hourly updates needed — swing trade decisions operate on daily timeframes
 
 ### Rate Limit Math
+
 - 500 tickers at 5 calls/minute = 100 minutes per refresh cycle
 - Open refresh: 10:00 AM → ~11:40 AM ET
 - Close refresh: 4:15 PM → ~5:55 PM ET
 - No overlap, 4+ hours of buffer between cycles
 
 ### Server-Side Caching for Multiple Users
+
 All Polygon calls happen server-side on a schedule. Users never hit Polygon directly.
 
 ```
@@ -980,7 +1009,9 @@ SCHEDULE = {
 ## 8. Setup Discovery Engine (Rules-Based)
 
 ### Design Philosophy
+
 Start rules-based, not ML. This is intentional:
+
 1. Rules-based scoring is transparent — users see exactly why a setup was flagged
 2. Real user behavior on rules-based outputs generates labeled training data for future ML
 3. Ships faster and is easier to debug
@@ -989,58 +1020,72 @@ Start rules-based, not ML. This is intentional:
 ### Setup Types & Criteria
 
 #### Pullback to Moving Average
+
 Trend is up, price pulls back to a key moving average, offering a lower-risk entry.
 
-| Criterion | Condition | Weight |
-|---|---|---|
-| Price above SMA 200 | `close > sma_200` | Required |
-| EMA 10 > EMA 20 | `ema_10 > ema_20` | 15 |
-| Price within 3% of EMA 20 | `abs(close - ema_20) / ema_20 < 0.03` | 25 |
-| RSI between 40-60 | `40 < rsi_14 < 60` | 20 |
-| Volume declining on pullback | `relative_volume < 0.8` | 15 |
-| ATR not expanding | `atr_14` stable or declining | 10 |
-| Above 50 EMA | `close > ema_50` | 15 |
+
+| Criterion                    | Condition                             | Weight   |
+| ---------------------------- | ------------------------------------- | -------- |
+| Price above SMA 200          | `close > sma_200`                     | Required |
+| EMA 10 > EMA 20              | `ema_10 > ema_20`                     | 15       |
+| Price within 3% of EMA 20    | `abs(close - ema_20) / ema_20 < 0.03` | 25       |
+| RSI between 40-60            | `40 < rsi_14 < 60`                    | 20       |
+| Volume declining on pullback | `relative_volume < 0.8`               | 15       |
+| ATR not expanding            | `atr_14` stable or declining          | 10       |
+| Above 50 EMA                 | `close > ema_50`                      | 15       |
+
 
 #### Breakout
+
 Price breaks above a consolidation range or resistance level with volume confirmation.
 
-| Criterion | Condition | Weight |
-|---|---|---|
-| Price above SMA 200 | `close > sma_200` | Required |
-| New 20-day high | `close >= max(close, 20 days)` | 25 |
-| Volume surge | `relative_volume > 1.5` | 25 |
-| RSI between 50-70 | `50 < rsi_14 < 70` | 15 |
-| EMA 10 > EMA 20 > EMA 50 | Stacked moving averages | 20 |
-| MACD histogram positive | `macd_histogram > 0` | 15 |
+
+| Criterion                | Condition                      | Weight   |
+| ------------------------ | ------------------------------ | -------- |
+| Price above SMA 200      | `close > sma_200`              | Required |
+| New 20-day high          | `close >= max(close, 20 days)` | 25       |
+| Volume surge             | `relative_volume > 1.5`        | 25       |
+| RSI between 50-70        | `50 < rsi_14 < 70`             | 15       |
+| EMA 10 > EMA 20 > EMA 50 | Stacked moving averages        | 20       |
+| MACD histogram positive  | `macd_histogram > 0`           | 15       |
+
 
 #### Mean Reversion
+
 Oversold condition with signs of reversal, betting on a return to the mean.
 
-| Criterion | Condition | Weight |
-|---|---|---|
-| Price above SMA 200 | `close > sma_200` | Required |
-| RSI below 30 | `rsi_14 < 30` | 25 |
-| Price at or below Bollinger lower band | `close <= bollinger_lower` | 25 |
-| Price within 5% of EMA 50 | `abs(close - ema_50) / ema_50 < 0.05` | 15 |
-| Volume spike on down day | `relative_volume > 1.3` | 15 |
-| MACD histogram improving | Histogram less negative than prior day | 20 |
+
+| Criterion                              | Condition                              | Weight   |
+| -------------------------------------- | -------------------------------------- | -------- |
+| Price above SMA 200                    | `close > sma_200`                      | Required |
+| RSI below 30                           | `rsi_14 < 30`                          | 25       |
+| Price at or below Bollinger lower band | `close <= bollinger_lower`             | 25       |
+| Price within 5% of EMA 50              | `abs(close - ema_50) / ema_50 < 0.05`  | 15       |
+| Volume spike on down day               | `relative_volume > 1.3`                | 15       |
+| MACD histogram improving               | Histogram less negative than prior day | 20       |
+
 
 #### Episodic Pivot
+
 Post-earnings or news gap with strong follow-through. Inspired by Qullamaggie's methodology.
 
-| Criterion | Condition | Weight |
-|---|---|---|
-| Large gap up (>4%) | `open > prev_close * 1.04` | Required |
-| Volume > 2x average | `relative_volume > 2.0` | 25 |
-| Closes in upper half of range | `close > (high + low) / 2` | 20 |
-| Price above all key MAs | `close > ema_10 and close > ema_20 and close > ema_50` | 20 |
-| RSI above 50 | `rsi_14 > 50` | 15 |
-| Prior consolidation (low ADR) | `adr_percent < 3.0` over prior 14 days | 20 |
+
+| Criterion                     | Condition                                              | Weight   |
+| ----------------------------- | ------------------------------------------------------ | -------- |
+| Large gap up (>4%)            | `open > prev_close * 1.04`                             | Required |
+| Volume > 2x average           | `relative_volume > 2.0`                                | 25       |
+| Closes in upper half of range | `close > (high + low) / 2`                             | 20       |
+| Price above all key MAs       | `close > ema_10 and close > ema_20 and close > ema_50` | 20       |
+| RSI above 50                  | `rsi_14 > 50`                                          | 15       |
+| Prior consolidation (low ADR) | `adr_percent < 3.0` over prior 14 days                 | 20       |
+
 
 ### Scoring
+
 Each setup type has required criteria (must be True) and weighted criteria (0-100 composite score). Only tickers meeting all required criteria are scored. Final score = sum of met weighted criteria. Surface setups with score ≥ 60 to users.
 
 ### Auto-Suggested Stops
+
 - **Pullback to MA**: Stop below the EMA 20 or recent swing low, whichever is tighter
 - **Breakout**: Stop at the breakout level (resistance turned support) or 1 ATR below entry
 - **Mean Reversion**: Stop below the recent swing low or 1.5 ATR below entry
@@ -1051,6 +1096,7 @@ Each setup type has required criteria (must be True) and weighted criteria (0-10
 ## 9. Position Sizing Module
 
 ### Formula
+
 ```
 risk_dollars = account_size * (risk_percent / 100)
 distance_to_stop = entry_price - stop_loss
@@ -1060,10 +1106,13 @@ risk_reward_ratio = (target_price - entry_price) / distance_to_stop
 ```
 
 ### Portfolio Heat (Must-Have)
+
 Track aggregate open risk across all active TradePlans:
+
 ```
 portfolio_heat = sum(trade.total_risk for trade in active_plans) / account_size * 100
 ```
+
 Surface a warning when `portfolio_heat > 6%`. Block new plans (with override) when `portfolio_heat > 10%`.
 
 ---
@@ -1073,6 +1122,7 @@ Surface a warning when `portfolio_heat > 6%`. Block new plans (with override) wh
 The Daily Briefing is the highest-priority feature and the primary engagement driver.
 
 ### Briefing Sections
+
 1. **Market Overview** — S&P 500 open/close change, sector performance heatmap
 2. **Portfolio Status** — User's active trade plans: which hit targets, which are near stops, P&L
 3. **Watchlist Moves** — Overnight gaps, volume surges, key level breaches for watchlisted tickers
@@ -1080,12 +1130,14 @@ The Daily Briefing is the highest-priority feature and the primary engagement dr
 5. **Action Items** — (Phase 2) "AAPL hit your target — consider taking profits"
 
 ### Data Dependencies
+
 - Market Overview → DailyOHLCV (close refresh)
 - Portfolio Status → TradePlan + DailyOHLCV (open refresh)
 - Watchlist Moves → Watchlist + DailyOHLCV (open refresh, comparing to prior close)
 - Top Setups → SetupCandidate (generated from close refresh scan)
 
 ### Generation Timing
+
 - Close refresh (4:15 PM) → indicators computed (4:20 PM) → setups scanned (4:30 PM) → briefing pre-generated overnight
 - Open refresh (10:00 AM) → briefing updated with morning data → served to user
 
@@ -1137,15 +1189,10 @@ django-celery-beat>=2.5.0
 When presenting this project, emphasize these engineering decisions:
 
 1. **Abstract data layer**: The `PenelopePolygonClient` wrapper means swapping to a different provider (Finnhub, Massive, etc.) requires changing one file, not the entire codebase. Mention this even though only Polygon is implemented.
-
 2. **Intelligent data tiering**: Broad daily scans via Grouped Daily (1 API call for the full market), focused per-ticker history only when needed. This reduces API consumption by ~99% compared to naive per-ticker polling.
-
 3. **Server-side caching**: All API calls happen on a schedule. Users read from the database, never from Polygon directly. This decouples user experience from API reliability and rate limits.
-
 4. **Rules-based before ML**: Transparent scoring builds user trust and generates labeled training data for future ML models. This is an intentional product decision, not a technical limitation.
-
 5. **Pipeline observability**: The `PipelineRun` audit log tracks every execution with success/failure status, data completeness, timing, and API call counts. Production-grade reliability monitoring.
-
 6. **Open + Close refresh strategy**: Aligns data freshness with actual swing trading decision points rather than arbitrary intervals. Demonstrates understanding of the user domain.
 
 ---
@@ -1153,9 +1200,11 @@ When presenting this project, emphasize these engineering decisions:
 ## 14. First Steps (Recommended Order)
 
 1. **Seed the S&P 500 ticker list** — Create a Django fixture or management command
-2. **Implement `PenelopePolygonClient`** — Get a free API key from polygon.io
+2. **Implement `PenelopePolygonClient**` — Get a free API key from polygon.io
 3. **Run grouped daily fetch** — Verify you get ~500 S&P 500 tickers in the response
 4. **Backfill 2 years of history** — Run overnight, ~100 minutes
 5. **Implement indicator computation** — Verify against TradingView for a few tickers
 6. **Build the setup scan** — Start with one setup type (Pullback to MA), add others iteratively
 7. **Build the briefing** — Start with market overview + top setups, add personalization later
+
+&nbsp;

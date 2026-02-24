@@ -69,17 +69,27 @@ class Command(BaseCommand):
                 sector=t.get("sector", ""),
                 industry=t.get("industry", ""),
                 is_active=True,
+                is_sp500=True,
             )
             for t in tickers
         ]
+
+        seeded_tickers = [t["ticker"] for t in tickers]
 
         Stock.objects.bulk_create(
             stock_objs,
             update_conflicts=True,
             unique_fields=["ticker"],
-            update_fields=["name", "exchange", "is_active"],
+            update_fields=["name", "exchange", "is_active", "is_sp500"],
         )
         self.stdout.write(self.style.SUCCESS(f"Seeded {len(stock_objs)} stocks."))
+
+        # Clear is_sp500 for stocks no longer in the S&P 500.
+        cleared = Stock.objects.filter(is_active=True).exclude(
+            ticker__in=seeded_tickers
+        ).update(is_sp500=False)
+        if cleared:
+            self.stdout.write(f"Cleared is_sp500 for {cleared} stocks no longer in S&P 500.")
 
         # --- Step 3 (optional): enrich with yfinance metadata. ---
         if not skip_enrich:
@@ -97,7 +107,13 @@ class Command(BaseCommand):
         """
         url = "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies"
         try:
-            tables = pd.read_html(url)
+            import io
+            import urllib.request
+
+            req = urllib.request.Request(url, headers={"User-Agent": "Penelope/1.0"})
+            with urllib.request.urlopen(req) as resp:
+                html = resp.read().decode("utf-8")
+            tables = pd.read_html(io.StringIO(html))
         except Exception:
             logger.exception("Failed to scrape S&P 500 list from Wikipedia.")
             return []

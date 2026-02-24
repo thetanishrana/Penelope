@@ -13,7 +13,9 @@ import { STATUS_CONFIG } from "@/lib/constants";
 import {
   useActivatePlan,
   useClosePlan,
+  useCancelPlan,
   useUpdateTradePlan,
+  useDeleteTradePlan,
 } from "@/api/endpoints";
 import { Button, Input, Modal } from "@/components/ui";
 import { useToastStore } from "@/stores/toastStore";
@@ -28,17 +30,16 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
   const navigate = useNavigate();
   const activatePlan = useActivatePlan();
   const closePlan = useClosePlan();
-  const deletePlan = useUpdateTradePlan();
+  const cancelPlan = useCancelPlan();
 
-  const [showActivateModal, setShowActivateModal] = useState(false);
-  const [showCloseModal, setShowCloseModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [showEditNotes, setShowEditNotes] = useState(false);
+  const deletePlan = useDeleteTradePlan();
+
+  const [openModal, setOpenModal] = useState<"activate" | "close" | "delete" | "notes" | "permanentDelete" | null>(null);
   const [editNotesValue, setEditNotesValue] = useState(plan.notes || "");
   const [closeNotes, setCloseNotes] = useState("");
   const updatePlan = useUpdateTradePlan();
   const [entryPriceInput, setEntryPriceInput] = useState(
-    plan.entry_price.toString(),
+    () => plan.entry_price.toString(),
   );
   const [exitPriceInput, setExitPriceInput] = useState("");
 
@@ -58,7 +59,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       },
       {
         onSuccess: () => {
-          setShowActivateModal(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", `${plan.stock.ticker} activated!`);
         },
         onError: () => {
@@ -77,7 +78,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       },
       {
         onSuccess: () => {
-          setShowCloseModal(false);
+          setOpenModal(null);
           setCloseNotes("");
           useToastStore.getState().addToast("success", "Position closed!");
         },
@@ -93,7 +94,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
       { id: plan.id, notes: editNotesValue },
       {
         onSuccess: () => {
-          setShowEditNotes(false);
+          setOpenModal(null);
           useToastStore.getState().addToast("success", "Notes updated");
         },
         onError: () => {
@@ -104,18 +105,27 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
   }
 
   function handleDelete() {
-    deletePlan.mutate(
-      { id: plan.id, status: "CANCELLED" },
-      {
-        onSuccess: () => {
-          setShowDeleteModal(false);
-          useToastStore.getState().addToast("success", "Trade plan cancelled");
-        },
-        onError: () => {
-          useToastStore.getState().addToast("error", "Failed to cancel plan");
-        },
+    cancelPlan.mutate(plan.id, {
+      onSuccess: () => {
+        setOpenModal(null);
+        useToastStore.getState().addToast("success", "Trade plan cancelled");
       },
-    );
+      onError: () => {
+        useToastStore.getState().addToast("error", "Failed to cancel plan");
+      },
+    });
+  }
+
+  function handlePermanentDelete() {
+    deletePlan.mutate(plan.id, {
+      onSuccess: () => {
+        setOpenModal(null);
+        useToastStore.getState().addToast("success", "Trade plan permanently deleted");
+      },
+      onError: () => {
+        useToastStore.getState().addToast("error", "Failed to delete trade plan");
+      },
+    });
   }
 
   function handleEdit() {
@@ -126,6 +136,209 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
   const entryVal = plan.actual_entry_price ?? plan.entry_price;
   const estimatedPnl =
     exitVal > 0 ? (exitVal - entryVal) * plan.shares : 0;
+
+  const modals = (
+    <>
+      <Modal
+        open={openModal === "activate"}
+        onClose={() => setOpenModal(null)}
+        title="Activate Trade"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setOpenModal(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              fullWidth
+              className="bg-emerald-500 hover:bg-emerald-600 focus:ring-emerald-500"
+              disabled={!entryPriceInput}
+              loading={activatePlan.isPending}
+              onClick={handleActivate}
+            >
+              {activatePlan.isPending ? "Activating..." : "Activate"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="mb-3 text-sm text-[var(--text-secondary)]">
+          Enter the actual entry price for this trade.
+        </p>
+        <Input
+          label="Actual Entry Price"
+          type="number"
+          step="0.01"
+          value={entryPriceInput}
+          onChange={(e) => setEntryPriceInput(e.target.value)}
+        />
+      </Modal>
+
+      <Modal
+        open={openModal === "close"}
+        onClose={() => setOpenModal(null)}
+        title="Close Position"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setOpenModal(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              fullWidth
+              disabled={!exitPriceInput}
+              loading={closePlan.isPending}
+              onClick={handleClose}
+            >
+              {closePlan.isPending ? "Closing..." : "Confirm Close"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="mb-3 text-sm text-[var(--text-secondary)]">
+          Enter the actual exit price to close{" "}
+          <span className="font-bold">{plan.stock.ticker}</span>.
+        </p>
+        <Input
+          label="Actual Exit Price"
+          type="number"
+          step="0.01"
+          value={exitPriceInput}
+          onChange={(e) => setExitPriceInput(e.target.value)}
+          placeholder="0.00"
+        />
+        {exitVal > 0 && (
+          <div className="mt-3 rounded-lg bg-[var(--bg-tertiary)] p-3 text-center">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Estimated P&L
+            </p>
+            <p
+              className={cn(
+                "font-data text-xl font-bold",
+                estimatedPnl >= 0 ? "text-emerald-500" : "text-rose-500",
+              )}
+            >
+              {estimatedPnl >= 0 ? "+" : ""}
+              {formatCurrency(estimatedPnl)}
+            </p>
+          </div>
+        )}
+        <div className="mt-3">
+          <label htmlFor={`close-notes-${plan.id}`} className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
+            Closing Notes
+          </label>
+          <textarea
+            id={`close-notes-${plan.id}`}
+            value={closeNotes}
+            onChange={(e) => setCloseNotes(e.target.value)}
+            rows={2}
+            placeholder="Reason for closing, lessons learned..."
+            className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={openModal === "notes"}
+        onClose={() => setOpenModal(null)}
+        title="Edit Notes"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setOpenModal(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              fullWidth
+              loading={updatePlan.isPending}
+              onClick={handleSaveNotes}
+            >
+              Save Notes
+            </Button>
+          </div>
+        }
+      >
+        <textarea
+          value={editNotesValue}
+          onChange={(e) => setEditNotesValue(e.target.value)}
+          rows={5}
+          placeholder="Trade rationale, observations..."
+          className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        />
+      </Modal>
+
+      <Modal
+        open={openModal === "delete"}
+        onClose={() => setOpenModal(null)}
+        title="Cancel Trade Plan"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setOpenModal(null)}
+            >
+              Keep Plan
+            </Button>
+            <Button
+              variant="danger"
+              fullWidth
+              loading={cancelPlan.isPending}
+              onClick={handleDelete}
+            >
+              Cancel Plan
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[var(--text-secondary)]">
+          Are you sure you want to cancel this trade plan for{" "}
+          <span className="font-bold text-[var(--text-primary)]">{plan.stock.ticker}</span>?
+          This action cannot be undone.
+        </p>
+      </Modal>
+
+      <Modal
+        open={openModal === "permanentDelete"}
+        onClose={() => setOpenModal(null)}
+        title="Permanently Delete Trade"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={() => setOpenModal(null)}
+            >
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              fullWidth
+              loading={deletePlan.isPending}
+              onClick={handlePermanentDelete}
+            >
+              {deletePlan.isPending ? "Deleting..." : "Delete Forever"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-[var(--text-secondary)]">
+          This will permanently delete the trade for{" "}
+          <span className="font-bold text-[var(--text-primary)]">{plan.stock.ticker}</span>{" "}
+          and its history. This cannot be undone.
+        </p>
+      </Modal>
+    </>
+  );
 
   // Card view for mobile
   if (view === "card") {
@@ -205,7 +418,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   size="sm"
                   className="flex-1 bg-emerald-500 hover:bg-emerald-600 focus:ring-emerald-500"
                   icon={<Play className="h-3 w-3" />}
-                  onClick={() => setShowActivateModal(true)}
+                  onClick={() => setOpenModal("activate")}
                 >
                   Activate
                 </Button>
@@ -219,14 +432,14 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   variant="secondary"
                   size="sm"
                   icon={<FileText className="h-3 w-3" />}
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                 />
                 <Button
                   variant="secondary"
                   size="sm"
                   className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10"
                   icon={<Trash2 className="h-3 w-3" />}
-                  onClick={() => setShowDeleteModal(true)}
+                  onClick={() => setOpenModal("delete")}
                 />
               </>
             )}
@@ -237,7 +450,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   size="sm"
                   className="flex-1"
                   icon={<LogOut className="h-3 w-3" />}
-                  onClick={() => setShowCloseModal(true)}
+                  onClick={() => setOpenModal("close")}
                 >
                   Close
                 </Button>
@@ -251,192 +464,34 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   variant="secondary"
                   size="sm"
                   icon={<FileText className="h-3 w-3" />}
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                 />
               </>
             )}
             {isClosed && (
-              <Button
-                variant="secondary"
-                size="sm"
-                fullWidth
-                icon={<Eye className="h-3 w-3" />}
-                onClick={handleEdit}
-              >
-                View Details
-              </Button>
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="flex-1"
+                  icon={<Eye className="h-3 w-3" />}
+                  onClick={handleEdit}
+                >
+                  View Details
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10"
+                  icon={<Trash2 className="h-3 w-3" />}
+                  onClick={() => setOpenModal("permanentDelete")}
+                />
+              </>
             )}
           </div>
         </div>
 
-        {/* Modals */}
-        <Modal
-          open={showActivateModal}
-          onClose={() => setShowActivateModal(false)}
-          title="Activate Trade"
-          footer={
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => setShowActivateModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                fullWidth
-                className="bg-emerald-500 hover:bg-emerald-600 focus:ring-emerald-500"
-                disabled={!entryPriceInput}
-                loading={activatePlan.isPending}
-                onClick={handleActivate}
-              >
-                {activatePlan.isPending ? "Activating..." : "Activate"}
-              </Button>
-            </div>
-          }
-        >
-          <p className="mb-3 text-sm text-[var(--text-secondary)]">
-            Enter the actual entry price for this trade.
-          </p>
-          <Input
-            label="Actual Entry Price"
-            type="number"
-            step="0.01"
-            value={entryPriceInput}
-            onChange={(e) => setEntryPriceInput(e.target.value)}
-          />
-        </Modal>
-
-        <Modal
-          open={showCloseModal}
-          onClose={() => setShowCloseModal(false)}
-          title="Close Position"
-          footer={
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => setShowCloseModal(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="danger"
-                fullWidth
-                disabled={!exitPriceInput}
-                loading={closePlan.isPending}
-                onClick={handleClose}
-              >
-                {closePlan.isPending ? "Closing..." : "Confirm Close"}
-              </Button>
-            </div>
-          }
-        >
-          <p className="mb-3 text-sm text-[var(--text-secondary)]">
-            Enter the actual exit price to close{" "}
-            <span className="font-bold">{plan.stock.ticker}</span>.
-          </p>
-          <Input
-            label="Actual Exit Price"
-            type="number"
-            step="0.01"
-            value={exitPriceInput}
-            onChange={(e) => setExitPriceInput(e.target.value)}
-            placeholder="0.00"
-          />
-          {exitVal > 0 && (
-            <div className="mt-3 rounded-lg bg-[var(--bg-tertiary)] p-3 text-center">
-              <p className="text-xs text-[var(--text-secondary)]">
-                Estimated P&L
-              </p>
-              <p
-                className={cn(
-                  "font-data text-xl font-bold",
-                  estimatedPnl >= 0 ? "text-emerald-500" : "text-rose-500",
-                )}
-              >
-                {estimatedPnl >= 0 ? "+" : ""}
-                {formatCurrency(estimatedPnl)}
-              </p>
-            </div>
-          )}
-          <div className="mt-3">
-            <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
-              Closing Notes
-            </label>
-            <textarea
-              value={closeNotes}
-              onChange={(e) => setCloseNotes(e.target.value)}
-              rows={2}
-              placeholder="Reason for closing, lessons learned..."
-              className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-            />
-          </div>
-        </Modal>
-
-        {/* Edit Notes Modal */}
-        <Modal
-          open={showEditNotes}
-          onClose={() => setShowEditNotes(false)}
-          title="Edit Notes"
-          footer={
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => setShowEditNotes(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                fullWidth
-                loading={updatePlan.isPending}
-                onClick={handleSaveNotes}
-              >
-                Save Notes
-              </Button>
-            </div>
-          }
-        >
-          <textarea
-            value={editNotesValue}
-            onChange={(e) => setEditNotesValue(e.target.value)}
-            rows={5}
-            placeholder="Trade rationale, observations..."
-            className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-          />
-        </Modal>
-
-        <Modal
-          open={showDeleteModal}
-          onClose={() => setShowDeleteModal(false)}
-          title="Cancel Trade Plan"
-          footer={
-            <div className="flex gap-3">
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => setShowDeleteModal(false)}
-              >
-                Keep Plan
-              </Button>
-              <Button
-                variant="danger"
-                fullWidth
-                loading={deletePlan.isPending}
-                onClick={handleDelete}
-              >
-                Cancel Plan
-              </Button>
-            </div>
-          }
-        >
-          <p className="text-sm text-[var(--text-secondary)]">
-            Are you sure you want to cancel this trade plan for{" "}
-            <span className="font-bold text-[var(--text-primary)]">{plan.stock.ticker}</span>?
-            This action cannot be undone.
-          </p>
-        </Modal>
+        {modals}
       </>
     );
   }
@@ -505,7 +560,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
             {plan.status === "PLANNED" && (
               <>
                 <button
-                  onClick={() => setShowActivateModal(true)}
+                  onClick={() => setOpenModal("activate")}
                   title="Activate"
                   className="rounded-md p-1.5 text-emerald-500 hover:bg-emerald-500/10"
                 >
@@ -519,14 +574,14 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                   title="Notes"
                   className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
                 >
                   <FileText className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => setShowDeleteModal(true)}
+                  onClick={() => setOpenModal("delete")}
                   title="Delete"
                   className="rounded-md p-1.5 text-rose-500 hover:bg-rose-500/10"
                 >
@@ -537,7 +592,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
             {plan.status === "ACTIVE" && (
               <>
                 <button
-                  onClick={() => setShowCloseModal(true)}
+                  onClick={() => setOpenModal("close")}
                   title="Close"
                   className="rounded-md p-1.5 text-rose-500 hover:bg-rose-500/10"
                 >
@@ -551,7 +606,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
                   <Pencil className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => { setEditNotesValue(plan.notes || ""); setShowEditNotes(true); }}
+                  onClick={() => { setEditNotesValue(plan.notes || ""); setOpenModal("notes"); }}
                   title="Notes"
                   className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
                 >
@@ -560,13 +615,22 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
               </>
             )}
             {isClosed && (
-              <button
-                onClick={handleEdit}
-                title="View"
-                className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
-              >
-                <Eye className="h-4 w-4" />
-              </button>
+              <>
+                <button
+                  onClick={handleEdit}
+                  title="View"
+                  className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)]"
+                >
+                  <Eye className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => setOpenModal("permanentDelete")}
+                  title="Delete"
+                  className="rounded-md p-1.5 text-rose-500 hover:bg-rose-500/10"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
             )}
           </div>
         </td>
@@ -582,123 +646,7 @@ export default function PlanRow({ plan, view }: PlanRowProps) {
         </tr>
       )}
 
-      <Modal
-        open={showActivateModal}
-        onClose={() => setShowActivateModal(false)}
-        title="Activate Trade"
-        footer={
-          <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowActivateModal(false)}>
-              Cancel
-            </Button>
-            <Button
-              fullWidth
-              className="bg-emerald-500 hover:bg-emerald-600 focus:ring-emerald-500"
-              disabled={!entryPriceInput}
-              loading={activatePlan.isPending}
-              onClick={handleActivate}
-            >
-              {activatePlan.isPending ? "Activating..." : "Activate"}
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-3 text-sm text-[var(--text-secondary)]">
-          Enter the actual entry price for this trade.
-        </p>
-        <Input
-          label="Actual Entry Price"
-          type="number"
-          step="0.01"
-          value={entryPriceInput}
-          onChange={(e) => setEntryPriceInput(e.target.value)}
-        />
-      </Modal>
-
-      <Modal
-        open={showCloseModal}
-        onClose={() => setShowCloseModal(false)}
-        title="Close Position"
-        footer={
-          <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowCloseModal(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              fullWidth
-              disabled={!exitPriceInput}
-              loading={closePlan.isPending}
-              onClick={handleClose}
-            >
-              {closePlan.isPending ? "Closing..." : "Confirm Close"}
-            </Button>
-          </div>
-        }
-      >
-        <p className="mb-3 text-sm text-[var(--text-secondary)]">
-          Enter the actual exit price to close{" "}
-          <span className="font-bold">{plan.stock.ticker}</span>.
-        </p>
-        <Input
-          label="Actual Exit Price"
-          type="number"
-          step="0.01"
-          value={exitPriceInput}
-          onChange={(e) => setExitPriceInput(e.target.value)}
-          placeholder="0.00"
-        />
-        {exitVal > 0 && (
-          <div className="mt-3 rounded-lg bg-[var(--bg-tertiary)] p-3 text-center">
-            <p className="text-xs text-[var(--text-secondary)]">
-              Estimated P&L
-            </p>
-            <p
-              className={cn(
-                "font-data text-xl font-bold",
-                estimatedPnl >= 0 ? "text-emerald-500" : "text-rose-500",
-              )}
-            >
-              {estimatedPnl >= 0 ? "+" : ""}
-              {formatCurrency(estimatedPnl)}
-            </p>
-          </div>
-        )}
-        <div className="mt-3">
-          <label className="mb-1.5 block text-sm font-medium text-[var(--text-primary)]">
-            Closing Notes
-          </label>
-          <textarea
-            value={closeNotes}
-            onChange={(e) => setCloseNotes(e.target.value)}
-            rows={2}
-            placeholder="Reason for closing, lessons learned..."
-            className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-          />
-        </div>
-      </Modal>
-
-      <Modal
-        open={showDeleteModal}
-        onClose={() => setShowDeleteModal(false)}
-        title="Cancel Trade Plan"
-        footer={
-          <div className="flex gap-3">
-            <Button variant="secondary" fullWidth onClick={() => setShowDeleteModal(false)}>
-              Keep Plan
-            </Button>
-            <Button variant="danger" fullWidth loading={deletePlan.isPending} onClick={handleDelete}>
-              Cancel Plan
-            </Button>
-          </div>
-        }
-      >
-        <p className="text-sm text-[var(--text-secondary)]">
-          Are you sure you want to cancel this trade plan for{" "}
-          <span className="font-bold text-[var(--text-primary)]">{plan.stock.ticker}</span>?
-          This action cannot be undone.
-        </p>
-      </Modal>
+      {modals}
     </>
   );
 }
