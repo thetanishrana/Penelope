@@ -1,39 +1,96 @@
 import { create } from "zustand";
 
-type Theme = "dark" | "light";
+type ThemePreference = "dark" | "light" | "system";
+type ResolvedTheme = "dark" | "light";
 
 interface ThemeState {
-  theme: Theme;
+  preference: ThemePreference;
+  theme: ResolvedTheme;
   toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
+  setTheme: (pref: ThemePreference) => void;
 }
 
-function getInitialTheme(): Theme {
+function resolveTheme(pref: ThemePreference): ResolvedTheme {
+  if (pref === "system") {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+  return pref;
+}
+
+function getInitialPreference(): ThemePreference {
   const saved = localStorage.getItem("theme");
-  if (saved === "light" || saved === "dark") return saved;
+  if (saved === "light" || saved === "dark" || saved === "system") return saved;
   return "dark";
 }
 
-function applyTheme(theme: Theme) {
+function applyTheme(theme: ResolvedTheme) {
   document.documentElement.setAttribute("data-theme", theme);
-  localStorage.setItem("theme", theme);
 }
 
-// Apply initial theme immediately
-applyTheme(getInitialTheme());
+const initialPref = getInitialPreference();
+const initialResolved = resolveTheme(initialPref);
+applyTheme(initialResolved);
 
-export const useThemeStore = create<ThemeState>((set) => ({
-  theme: getInitialTheme(),
+let mediaQuery: MediaQueryList | null = null;
+let mediaHandler: ((e: MediaQueryListEvent) => void) | null = null;
 
-  toggleTheme: () =>
-    set((state) => {
-      const next = state.theme === "dark" ? "light" : "dark";
+function setupSystemListener(store: { getState: () => ThemeState }) {
+  cleanupSystemListener();
+  mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  mediaHandler = (e) => {
+    const state = store.getState();
+    if (state.preference === "system") {
+      const resolved: ResolvedTheme = e.matches ? "dark" : "light";
+      applyTheme(resolved);
+      store.getState = () => ({ ...state, theme: resolved });
+      useThemeStore.setState({ theme: resolved });
+    }
+  };
+  mediaQuery.addEventListener("change", mediaHandler);
+}
+
+function cleanupSystemListener() {
+  if (mediaQuery && mediaHandler) {
+    mediaQuery.removeEventListener("change", mediaHandler);
+    mediaQuery = null;
+    mediaHandler = null;
+  }
+}
+
+export const useThemeStore = create<ThemeState>((set, get) => {
+  const store = { getState: get };
+
+  if (initialPref === "system") {
+    setTimeout(() => setupSystemListener(store), 0);
+  }
+
+  return {
+    preference: initialPref,
+    theme: initialResolved,
+
+    toggleTheme: () => {
+      const current = get().theme;
+      const next: ResolvedTheme = current === "dark" ? "light" : "dark";
       applyTheme(next);
-      return { theme: next };
-    }),
+      localStorage.setItem("theme", next);
+      cleanupSystemListener();
+      set({ preference: next, theme: next });
+    },
 
-  setTheme: (theme) => {
-    applyTheme(theme);
-    set({ theme });
-  },
-}));
+    setTheme: (pref: ThemePreference) => {
+      localStorage.setItem("theme", pref);
+      const resolved = resolveTheme(pref);
+      applyTheme(resolved);
+
+      if (pref === "system") {
+        setupSystemListener(store);
+      } else {
+        cleanupSystemListener();
+      }
+
+      set({ preference: pref, theme: resolved });
+    },
+  };
+});

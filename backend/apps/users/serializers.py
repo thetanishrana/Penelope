@@ -7,6 +7,7 @@ and Google OAuth login.
 
 import logging
 
+import requests as http_requests
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
@@ -22,6 +23,9 @@ logger = logging.getLogger(__name__)
 class UserSerializer(serializers.ModelSerializer):
     """Read-only representation of a user profile."""
 
+    has_polygon_key = serializers.SerializerMethodField()
+    polygon_key_hint = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
@@ -31,12 +35,28 @@ class UserSerializer(serializers.ModelSerializer):
             "default_risk_percent",
             "preferred_sectors",
             "onboarding_completed",
+            "has_polygon_key",
+            "polygon_key_hint",
+            "created_at",
         ]
         read_only_fields = fields
+
+    def get_has_polygon_key(self, obj) -> bool:
+        return bool(obj.polygon_api_key)
+
+    def get_polygon_key_hint(self, obj) -> str:
+        key = obj.polygon_api_key
+        if key and len(key) >= 4:
+            return "••••••••" + key[-4:]
+        return ""
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):
     """Serializer for updating user profile / trading preferences."""
+
+    polygon_api_key = serializers.CharField(
+        write_only=True, required=False, allow_blank=True,
+    )
 
     class Meta:
         model = User
@@ -45,12 +65,43 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "default_risk_percent",
             "preferred_sectors",
             "onboarding_completed",
+            "polygon_api_key",
         ]
 
-    def validate_default_risk_percent(self, value):
-        if value <= 0 or value > 5:
+    def validate_polygon_api_key(self, value):
+        if not value:
+            return value
+        try:
+            resp = http_requests.get(
+                "https://api.polygon.io/v1/marketstatus/now",
+                headers={"Authorization": f"Bearer {value}"},
+                timeout=10,
+            )
+            if resp.status_code == 401 or resp.status_code == 403:
+                raise serializers.ValidationError(
+                    "Invalid API key. Please check your key and try again."
+                )
+            resp.raise_for_status()
+        except http_requests.ConnectionError:
             raise serializers.ValidationError(
-                "Risk percent must be between 0 and 5."
+                "Could not reach Polygon.io. Please check your connection."
+            )
+        except http_requests.Timeout:
+            raise serializers.ValidationError(
+                "Could not reach Polygon.io. Please check your connection."
+            )
+        except serializers.ValidationError:
+            raise
+        except http_requests.RequestException:
+            raise serializers.ValidationError(
+                "Could not reach Polygon.io. Please check your connection."
+            )
+        return value
+
+    def validate_default_risk_percent(self, value):
+        if value <= 0 or value > 20:
+            raise serializers.ValidationError(
+                "Risk percent must be between 0 and 20."
             )
         return value
 

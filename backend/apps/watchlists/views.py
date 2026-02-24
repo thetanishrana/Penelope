@@ -6,7 +6,7 @@ Provides a ModelViewSet for Watchlist objects with item management actions.
 
 import logging
 
-from django.db.models import DecimalField, Prefetch, Subquery, OuterRef
+from django.db.models import DecimalField, FloatField, Prefetch, Subquery, OuterRef
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -79,6 +79,18 @@ class WatchlistViewSet(viewsets.ModelViewSet):
                     output_field=DecimalField(),
                 ),
                 latest_bar_date=Subquery(latest_bar.values("time")[:1]),
+                latest_rsi_14=Subquery(
+                    latest_bar.values("rsi_14")[:1],
+                    output_field=FloatField(),
+                ),
+                latest_ema_50=Subquery(
+                    latest_bar.values("ema_50")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_relative_volume=Subquery(
+                    latest_bar.values("relative_volume")[:1],
+                    output_field=FloatField(),
+                ),
             )
         )
 

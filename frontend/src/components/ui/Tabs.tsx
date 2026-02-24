@@ -15,7 +15,7 @@ export interface TabsProps {
 
 export default function Tabs({ tabs, value, onChange }: TabsProps) {
   return (
-    <div className="flex gap-1 rounded-lg bg-[var(--bg-secondary)] p-1">
+    <div className="flex gap-1">
       {tabs.map((tab) => (
         <button
           key={tab.value}

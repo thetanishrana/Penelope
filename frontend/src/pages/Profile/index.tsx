@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { UserCircle, DollarSign, Check } from "lucide-react";
+import { UserCircle, DollarSign, Check, Key, Eye, EyeOff } from "lucide-react";
 import { cn, formatCurrency } from "@/lib/utils";
 import { useCurrentUser, useUpdateProfile } from "@/api/endpoints";
 import { useAuthStore } from "@/stores/authStore";
@@ -31,6 +31,8 @@ export default function Profile() {
   const [accountSize, setAccountSize] = useState(0);
   const [riskPercent, setRiskPercent] = useState(1.5);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
+  const [polygonKey, setPolygonKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
   // Populate form from user data once loaded
@@ -53,14 +55,28 @@ export default function Profile() {
 
   async function handleSave() {
     try {
-      await updateProfile.mutateAsync({
+      const updates: Record<string, unknown> = {
         account_size: accountSize,
         default_risk_percent: riskPercent,
         preferred_sectors: selectedSectors,
-      });
+      };
+      if (polygonKey) {
+        updates.polygon_api_key = polygonKey;
+      }
+      await updateProfile.mutateAsync(updates);
+      if (polygonKey) setPolygonKey("");
       addToast("success", "Profile updated successfully");
     } catch {
       addToast("error", "Failed to update profile. Please try again.");
+    }
+  }
+
+  async function handleRemoveKey() {
+    try {
+      await updateProfile.mutateAsync({ polygon_api_key: "" });
+      addToast("success", "API key removed");
+    } catch {
+      addToast("error", "Failed to remove API key.");
     }
   }
 
@@ -125,6 +141,86 @@ export default function Profile() {
             <p className="text-xs text-[var(--text-tertiary)]">Email</p>
             <p className="text-sm font-medium text-[var(--text-primary)]">
               {user?.email}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Polygon API Key */}
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-6">
+        <h2 className="mb-4 text-sm font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+          Market Data API Key
+        </h2>
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            Penelope uses Polygon.io for market data. Enter your free API key
+            to enable on-demand stock data fetching.
+          </p>
+
+          <div className="flex items-center gap-3">
+            <div
+              className={cn(
+                "flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium",
+                user?.has_polygon_key
+                  ? "bg-emerald-500/10 text-emerald-500"
+                  : "bg-amber-500/10 text-amber-500",
+              )}
+            >
+              <Key className="h-3.5 w-3.5" />
+              {user?.has_polygon_key ? "Key saved" : "Not set"}
+            </div>
+            {user?.has_polygon_key && (
+              <button
+                type="button"
+                onClick={handleRemoveKey}
+                className="text-xs text-rose-500 hover:underline"
+              >
+                Remove key
+              </button>
+            )}
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-[var(--text-primary)]">
+              {user?.has_polygon_key ? "Replace API Key" : "Polygon.io API Key"}
+            </label>
+            <div className="relative">
+              <Key className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-tertiary)]" />
+              <input
+                type={showKey ? "text" : "password"}
+                value={polygonKey}
+                onChange={(e) => setPolygonKey(e.target.value)}
+                className="w-full rounded-lg border border-[var(--border-primary)] bg-[var(--bg-primary)] py-3 pl-10 pr-12 text-sm text-[var(--text-primary)] focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                placeholder="Enter your Polygon.io API key"
+                autoComplete="off"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey(!showKey)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
+              >
+                {showKey ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-[var(--bg-tertiary)] p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Get a free API key at{" "}
+              <a
+                href="https://polygon.io"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-accent hover:underline"
+              >
+                polygon.io
+              </a>
+              . The free tier allows 5 API calls per minute, which is
+              sufficient for individual use.
             </p>
           </div>
         </div>

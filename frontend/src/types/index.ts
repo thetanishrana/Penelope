@@ -86,6 +86,7 @@ export interface TradePlan {
   actual_entry_price: number | null;
   actual_exit_price: number | null;
   actual_pnl: number | null;
+  r_multiple: number | null;
   notes: string;
   created_at: string;
   updated_at: string;
@@ -113,6 +114,10 @@ export interface WatchlistItem {
   prev_close: number | null;
   change_percent: number | null;
   latest_bar_date: string | null;
+  rsi_14: number | null;
+  ema_50: number | null;
+  relative_volume: number | null;
+  sparkline_data: number[];
   performance_since_added: number | null;
 }
 
@@ -226,6 +231,9 @@ export interface User {
   default_risk_percent: number;
   preferred_sectors: string[];
   onboarding_completed: boolean;
+  has_polygon_key: boolean;
+  polygon_key_hint: string;
+  created_at: string;
 }
 
 export interface SectorSummary {

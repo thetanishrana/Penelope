@@ -55,7 +55,7 @@ class TradePlanViewSet(viewsets.ModelViewSet):
         Update editable fields (entry, stop, target, notes).
 
     destroy:
-        Delete a trade plan (only if status is PLANNED).
+        Delete a trade plan (blocked for ACTIVE trades only).
     """
 
     pagination_class = StandardResultsSetPagination
@@ -96,12 +96,12 @@ class TradePlanViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if instance.status != TradeStatus.PLANNED:
+        if instance.status == TradeStatus.ACTIVE:
             return Response(
                 {
                     "error": {
                         "code": "invalid_state",
-                        "message": "Only PLANNED trades can be deleted.",
+                        "message": "Active trades cannot be deleted. Close the position first.",
                     }
                 },
                 status=status.HTTP_400_BAD_REQUEST,

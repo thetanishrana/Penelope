@@ -6,7 +6,7 @@ import {
   useUpdateWatchlist,
   useDeleteWatchlist,
 } from "@/api/endpoints";
-import { PageHeader, Button, Modal, Input } from "@/components/ui";
+import { PageHeader, Button, Modal, Input, EmptyState } from "@/components/ui";
 import { useToastStore } from "@/stores/toastStore";
 import WatchlistSelector from "./WatchlistSelector";
 import WatchlistHeader from "./WatchlistHeader";
@@ -136,21 +136,13 @@ export default function Watchlists() {
           title="Watchlists"
           subtitle="Track stocks you're interested in"
         />
-        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-12 text-center">
-          <Eye className="mx-auto mb-3 h-10 w-10 text-[var(--text-tertiary)]" />
-          <p className="font-medium text-[var(--text-primary)]">
-            No watchlists yet
-          </p>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Create your first watchlist to start tracking stocks.
-          </p>
-          <Button
-            className="mt-4"
-            icon={<Plus className="h-4 w-4" />}
-            onClick={openCreateModal}
-          >
-            Create Watchlist
-          </Button>
+        <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)]">
+          <EmptyState
+            icon={Eye}
+            title="No watchlists yet"
+            description="Create your first watchlist to start tracking stocks."
+            action={{ label: "Create Watchlist", onClick: openCreateModal }}
+          />
         </div>
 
         <Modal
@@ -216,7 +208,7 @@ export default function Watchlists() {
           <WatchlistItemList
             items={selectedWatchlist.items}
             watchlistId={selectedWatchlist.id}
-            isLoading={false}
+            isLoading={isLoading}
           />
         </div>
       )}
