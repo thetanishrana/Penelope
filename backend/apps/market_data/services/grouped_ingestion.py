@@ -66,9 +66,9 @@ class PolygonGroupedDailyService:
 
         t0 = time.monotonic()
         try:
-            from apps.market_data.services.providers.polygon_provider import PolygonProvider
+            from apps.market_data.services.providers.factory import get_system_provider
 
-            provider = PolygonProvider()
+            provider = get_system_provider()
             all_bars = provider.get_grouped_daily_bars(target_date)
 
             # Filter to S&P 500 tickers only and build DailyBar objects.
@@ -156,7 +156,7 @@ class PolygonGroupedDailyService:
             Summary with ``days_processed``, ``total_bars``, ``errors``,
             ``api_calls_used``.
         """
-        from apps.market_data.services.providers.polygon_provider import PolygonProvider
+        from apps.market_data.services.providers.factory import get_system_provider
 
         end_date = timezone.localdate()
         start_date = end_date - timedelta(days=days)
@@ -181,7 +181,7 @@ class PolygonGroupedDailyService:
             estimated_minutes,
         )
 
-        provider = PolygonProvider()
+        provider = get_system_provider()
         total_bars = 0
         total_errors = 0
         days_processed = 0

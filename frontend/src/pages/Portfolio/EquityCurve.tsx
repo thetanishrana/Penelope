@@ -8,10 +8,9 @@ import {
 } from "lightweight-charts";
 import type { EquityCurvePoint } from "@/types";
 
-const CHART_BG = "#09090b";
-const CHART_TEXT = "#a1a1aa";
-const CHART_GRID = "#18181b";
-const CHART_BORDER = "#27272a";
+function getCSSVar(el: Element, name: string): string {
+  return getComputedStyle(el).getPropertyValue(name).trim();
+}
 
 interface EquityCurveProps {
   data: EquityCurvePoint[];
@@ -25,23 +24,27 @@ export default function EquityCurve({ data }: EquityCurveProps) {
     const container = containerRef.current;
     if (!container || data.length === 0) return;
 
+    const bg = getCSSVar(container, "--bg-card") || "#09090b";
+    const text = getCSSVar(container, "--text-secondary") || "#a1a1aa";
+    const border = getCSSVar(container, "--border-primary") || "#27272a";
+
     const chart = createChart(container, {
       width: container.clientWidth,
       height: 300,
       layout: {
-        background: { type: ColorType.Solid, color: CHART_BG },
-        textColor: CHART_TEXT,
+        background: { type: ColorType.Solid, color: bg },
+        textColor: text,
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: CHART_GRID },
-        horzLines: { color: CHART_GRID },
+        vertLines: { color: border },
+        horzLines: { color: border },
       },
       rightPriceScale: {
-        borderColor: CHART_BORDER,
+        borderColor: border,
       },
       timeScale: {
-        borderColor: CHART_BORDER,
+        borderColor: border,
         timeVisible: false,
       },
     });

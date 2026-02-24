@@ -444,6 +444,19 @@ export function useCancelPlan() {
   });
 }
 
+export function useDeleteTradePlan() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await apiClient.delete(ENDPOINTS.TRADE_PLAN(id));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+    },
+  });
+}
+
 export function useSuggestLevels() {
   return useMutation({
     mutationFn: async (payload: {
@@ -775,6 +788,21 @@ export function useMarkAlertsRead() {
   });
 }
 
+export function useMarkAlertRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.post<PriceAlert>(
+        ENDPOINTS.PRICE_ALERT_READ(id),
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.priceAlerts.all });
+    },
+  });
+}
+
 /* ═══════════════════════════════════════════════
    Auth Hooks
    ═══════════════════════════════════════════════ */
@@ -843,7 +871,7 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (updates: Partial<User>) => {
+    mutationFn: async (updates: Partial<User> & { polygon_api_key?: string }) => {
       const { data } = await apiClient.patch<User>(
         ENDPOINTS.UPDATE_PROFILE,
         updates,

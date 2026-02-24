@@ -110,17 +110,32 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         """
         On-demand fetch of historical bars for a single stock.
 
-        Uses the configured data provider (yfinance or Polygon).
+        Uses the requesting user's Polygon API key.
         Idempotent: if bars already exist, returns 200 with bars_fetched=0.
         """
+        from apps.market_data.services.providers.factory import NoAPIKeyError
+
         stock = self.get_object()
 
         if DailyBar.objects.filter(stock=stock).exists():
             return Response({"bars_fetched": 0, "indicators_computed": 0})
 
+        # Use the requesting user's API key for on-demand fetches.
+        api_key = getattr(request.user, "polygon_api_key", "") or ""
+        if not api_key:
+            return Response(
+                {"error": {"code": "no_api_key", "message": "Please add your Polygon.io API key in Profile settings."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         try:
-            result = DataIngestionService().fetch_bars_for_stock(stock)
+            result = DataIngestionService(api_key=api_key).fetch_bars_for_stock(stock)
             return Response(result, status=status.HTTP_201_CREATED)
+        except NoAPIKeyError:
+            return Response(
+                {"error": {"code": "no_api_key", "message": "Invalid or missing Polygon API key."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         except Exception:
             logger.exception("On-demand bar fetch failed for %s.", stock.ticker)
             return Response(
@@ -151,7 +166,7 @@ class MarketIndicesView(APIView):
     """
     Fetch current market index data for S&P 500, NASDAQ, and VIX.
 
-    Responses are cached in Redis for 5 minutes.  When yfinance is
+    Responses are cached in Redis for 5 minutes.  When the provider is
     unavailable, falls back to the last successful fetch (stale cache
     with 24-hour TTL) so the frontend always shows closing data.
     """
@@ -174,9 +189,16 @@ class MarketIndicesView(APIView):
             return Response(cached)
 
         try:
-            from apps.market_data.services.providers.factory import get_provider
+            from apps.market_data.services.providers.factory import (
+                NoAPIKeyError,
+                get_provider_for_user,
+                get_system_provider,
+            )
 
-            provider = get_provider()
+            try:
+                provider = get_system_provider()
+            except NoAPIKeyError:
+                provider = get_provider_for_user(request.user)
             quotes = provider.get_index_quotes(list(self.INDEX_TICKERS.keys()))
 
             indices_data = [
@@ -205,10 +227,7 @@ class MarketIndicesView(APIView):
             if stale is not None:
                 return Response(stale)
 
-            return Response(
-                {"error": {"code": "external_api_error", "message": "Failed to fetch market index data."}},
-                status=status.HTTP_502_BAD_GATEWAY,
-            )
+            return Response([])
 
 
 class HealthCheckView(APIView):

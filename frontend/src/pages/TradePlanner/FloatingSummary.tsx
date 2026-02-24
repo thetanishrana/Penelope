@@ -15,7 +15,7 @@ import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradeFormStore } from "@/stores/tradeFormStore";
 import { useRiskSummary } from "@/api/endpoints";
 import { useTradePlanSave } from "@/hooks/useTradePlanSave";
-import { AnimatedNumber, Button } from "@/components/ui";
+import { AnimatedNumber, Button, Input, Modal } from "@/components/ui";
 import UpcomingCatalysts from "./UpcomingCatalysts";
 import type { Setup } from "@/types";
 
@@ -52,11 +52,31 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
   } = useTradeFormStore();
 
   const { data: riskSummary } = useRiskSummary();
-  const { save, isSaving } = useTradePlanSave(setup, planId);
+  const { save, saveAndActivate, isSaving, isActivating } = useTradePlanSave(setup, planId);
 
   const [showNotes, setShowNotes] = useState(false);
   const [showCatalysts, setShowCatalysts] = useState(false);
   const [manualMinimize, setManualMinimize] = useState(false);
+
+  // Activate dialog state
+  const [showActivateDialog, setShowActivateDialog] = useState(false);
+  const [fillPriceInput, setFillPriceInput] = useState("");
+
+  function handleSaveAndActivate() {
+    setFillPriceInput(String(entryPrice));
+    setShowActivateDialog(true);
+  }
+
+  async function handleConfirmActivate() {
+    const price = parseFloat(fillPriceInput);
+    if (!price || price <= 0) return;
+    setShowActivateDialog(false);
+    await saveAndActivate(price);
+  }
+
+  function handleCancelActivate() {
+    setShowActivateDialog(false);
+  }
 
   const isReadOnly = planStatus != null && READ_ONLY_STATUSES.includes(planStatus);
 
@@ -114,6 +134,7 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
   const rrColor = riskReward >= 2 ? "text-emerald-500" : riskReward >= 1 ? "text-amber-500" : "text-rose-500";
 
   return (
+    <>
     <AnimatePresence mode="wait">
       {cardState === "hidden" && null}
 
@@ -397,7 +418,7 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
                     icon={<Save className="h-3.5 w-3.5" />}
                     loading={isSaving}
                     disabled={!canSave}
-                    onClick={() => save(false)}
+                    onClick={save}
                   >
                     {planId ? "Update Plan" : "Save Plan"}
                   </Button>
@@ -408,7 +429,7 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
                     icon={<Play className="h-3.5 w-3.5" />}
                     loading={isSaving}
                     disabled={!canSave}
-                    onClick={() => save(true)}
+                    onClick={handleSaveAndActivate}
                   >
                     Save & Activate
                   </Button>
@@ -434,5 +455,42 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
         </m.div>
       )}
     </AnimatePresence>
+
+    {/* Activate confirmation dialog */}
+    <Modal
+      open={showActivateDialog}
+      onClose={handleCancelActivate}
+      title="Activate Trade"
+      footer={
+        <div className="flex gap-3">
+          <Button variant="secondary" fullWidth onClick={handleCancelActivate}>
+            Keep as Planned
+          </Button>
+          <Button
+            variant="primary"
+            fullWidth
+            disabled={!fillPriceInput || parseFloat(fillPriceInput) <= 0}
+            loading={isActivating}
+            onClick={handleConfirmActivate}
+          >
+            {isActivating ? "Activating..." : "Activate"}
+          </Button>
+        </div>
+      }
+    >
+      <p className="mb-3 text-sm text-[var(--text-secondary)]">
+        Enter your actual fill price for{" "}
+        <span className="font-bold">{selectedStock?.ticker}</span>.
+      </p>
+      <Input
+        label="Actual Fill Price"
+        type="number"
+        step="0.01"
+        value={fillPriceInput}
+        onChange={(e) => setFillPriceInput(e.target.value)}
+        placeholder="0.00"
+      />
+    </Modal>
+    </>
   );
 }

@@ -1,20 +1,16 @@
 """
-Massive.com (formerly Polygon.io) market data provider.
+Polygon.io market data provider.
 
-Uses the ``massive`` Python client (pip install massive) which provides
-identical endpoints and response formats to the old polygon-api-client.
-Requires a MASSIVE_API_KEY (or POLYGON_API_KEY) environment variable.
+Uses the ``polygon-api-client`` Python package (``from polygon import RESTClient``).
+Each instance is bound to a specific API key, enabling per-user rate limiting.
 """
 
 from __future__ import annotations
 
 import logging
-import time
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Optional
-
-from django.conf import settings
 
 from apps.market_data.services.providers.base import (
     BarData,
@@ -26,13 +22,9 @@ logger = logging.getLogger(__name__)
 
 
 class PolygonProvider(MarketDataProvider):
-    """Market data via Massive.com (formerly Polygon.io) REST API."""
+    """Market data via Polygon.io REST API."""
 
-    # Free-tier rate limit: 5 calls/minute.
-    CALLS_PER_MINUTE = 5
-    MIN_INTERVAL = 60.0 / CALLS_PER_MINUTE  # 12 seconds
-
-    # Massive index ticker mapping.
+    # Index ticker mapping (Yahoo -> Polygon format).
     INDEX_MAP = {
         "^GSPC": "I:SPX",
         "^IXIC": "I:COMP",
@@ -44,28 +36,33 @@ class PolygonProvider(MarketDataProvider):
         "^VIX": "VIX",
     }
 
-    def __init__(self):
-        self.api_key = getattr(settings, "MASSIVE_API_KEY", "") or getattr(settings, "POLYGON_API_KEY", "")
+    def __init__(self, api_key: str):
+        if not api_key:
+            raise ValueError("PolygonProvider requires a non-empty api_key.")
+        self.api_key = api_key
         self._client = None
-        self._last_call_time = 0.0
-
-        if not self.api_key:
-            logger.warning("MASSIVE_API_KEY not configured. Massive provider will not work.")
+        self._rate_limiter = None
 
     @property
     def client(self):
         if self._client is None:
-            from massive import RESTClient
-
+            try:
+                from polygon import RESTClient
+            except ImportError:
+                from massive import RESTClient
             self._client = RESTClient(api_key=self.api_key)
         return self._client
 
+    @property
+    def rate_limiter(self):
+        if self._rate_limiter is None:
+            from common.rate_limiter import RateLimiter
+            self._rate_limiter = RateLimiter()
+        return self._rate_limiter
+
     def _rate_limit(self):
-        """Enforce minimum interval between API calls."""
-        elapsed = time.time() - self._last_call_time
-        if elapsed < self.MIN_INTERVAL:
-            time.sleep(self.MIN_INTERVAL - elapsed)
-        self._last_call_time = time.time()
+        """Block until a rate-limit slot is available for this API key."""
+        self.rate_limiter.wait_and_acquire(self.api_key)
 
     # ------------------------------------------------------------------
     # Abstract interface
@@ -108,18 +105,20 @@ class PolygonProvider(MarketDataProvider):
         quotes: list[IndexQuote] = []
 
         for symbol in symbols:
-            massive_ticker = self.INDEX_MAP.get(symbol)
-            if massive_ticker is None:
-                logger.debug("No Massive mapping for index symbol %s.", symbol)
+            polygon_ticker = self.INDEX_MAP.get(symbol)
+            if polygon_ticker is None:
+                logger.debug("No Polygon mapping for index symbol %s.", symbol)
                 continue
 
             self._rate_limit()
             try:
-                resp = self.client.get_previous_close_agg(ticker=massive_ticker)
+                resp = self.client.get_previous_close_agg(ticker=polygon_ticker)
                 if resp and resp.results:
                     result = resp.results[0]
-                    close_price = Decimal(str(result.get("c", 0)))
-                    open_price = Decimal(str(result.get("o", 0)))
+                    close_val = getattr(result, "close", None) or getattr(result, "c", 0)
+                    open_val = getattr(result, "open", None) or getattr(result, "o", 0)
+                    close_price = Decimal(str(close_val))
+                    open_price = Decimal(str(open_val))
                     change = close_price - open_price
                     change_pct = (change / open_price * 100) if open_price else Decimal("0")
 
@@ -138,12 +137,12 @@ class PolygonProvider(MarketDataProvider):
         return quotes
 
     def get_earnings_date(self, ticker: str) -> Optional[date]:
-        """Massive free tier does not include earnings calendar."""
-        logger.debug("Earnings date not available via Massive free tier for %s.", ticker)
+        """Polygon free tier does not include earnings calendar."""
+        logger.debug("Earnings date not available via Polygon free tier for %s.", ticker)
         return None
 
     # ------------------------------------------------------------------
-    # Grouped daily (non-abstract, Polygon/Massive-specific)
+    # Grouped daily (non-abstract, Polygon-specific)
     # ------------------------------------------------------------------
 
     def get_grouped_daily_bars(self, target_date: date) -> list[BarData]:
@@ -163,8 +162,6 @@ class PolygonProvider(MarketDataProvider):
                 market_type="stocks",
             )
 
-            # The massive client returns a plain list of GroupedDailyAgg
-            # objects with .ticker, .open, .close, etc. attributes.
             if not isinstance(results, list):
                 results = getattr(results, "results", None) or []
 
@@ -190,9 +187,8 @@ class PolygonProvider(MarketDataProvider):
 
     @staticmethod
     def _agg_to_bar(agg, ticker: str = "") -> Optional[BarData]:
-        """Convert a Massive agg object to a BarData."""
+        """Convert a Polygon agg object to a BarData."""
         try:
-            # Timestamp is in milliseconds.
             ts_ms = getattr(agg, "timestamp", None) or getattr(agg, "t", None)
             if ts_ms is None:
                 return None

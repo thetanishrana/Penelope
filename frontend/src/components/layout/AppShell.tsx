@@ -16,6 +16,9 @@ import {
   Compass,
   Sun,
   Moon,
+  Monitor,
+  Settings,
+  Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui";
@@ -23,9 +26,10 @@ import { dropdownVariants } from "@/components/motion";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
-import { useLogout } from "@/api/endpoints";
+import { useLogout, usePriceAlerts } from "@/api/endpoints";
 import MobileNav from "./MobileNav";
 import CommandPalette from "./CommandPalette";
+import AlertsPanel from "./AlertsPanel";
 import WelcomeTour from "@/components/guidance/WelcomeTour";
 import TourFAB from "@/components/guidance/TourFAB";
 
@@ -111,11 +115,14 @@ function SidebarLink({
 export function AppShell({ children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [alertsPanelOpen, setAlertsPanelOpen] = useState(false);
   const { user, logout } = useAuthStore();
   const { startTour, tourCompleted } = useGuidanceStore();
-  const { theme, toggleTheme } = useThemeStore();
+  const { theme, preference, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const logoutMutation = useLogout();
+  const { data: unreadAlerts } = usePriceAlerts(true);
+  const unreadCount = unreadAlerts?.results?.length ?? 0;
 
   function handleLogout() {
     const { refreshToken } = useAuthStore.getState();
@@ -211,6 +218,60 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           )}
 
+          {/* Alerts bell */}
+          {collapsed ? (
+            <Tooltip content="Price Alerts" side="right" className="w-full">
+              <button
+                onClick={() => setAlertsPanelOpen(true)}
+                className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+                aria-label="Price Alerts"
+              >
+                <Bell className="h-5 w-5 shrink-0" />
+                {unreadCount > 0 && (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              onClick={() => setAlertsPanelOpen(true)}
+              className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+              aria-label="Price Alerts"
+            >
+              <Bell className="h-5 w-5 shrink-0" />
+              <span>Alerts</span>
+              {unreadCount > 0 && (
+                <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold leading-none text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Theme toggle */}
+          {collapsed ? (
+            <Tooltip content={preference === "system" ? "System theme" : theme === "dark" ? "Light mode" : "Dark mode"} side="right" className="w-full">
+              <button
+                onClick={toggleTheme}
+                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+                aria-label="Toggle theme"
+              >
+                {preference === "system" ? <Monitor className="h-5 w-5" /> : theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              onClick={toggleTheme}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+              aria-label="Toggle theme"
+            >
+              {preference === "system" ? <Monitor className="h-5 w-5" /> : theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              <span>{preference === "system" ? "System" : theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+            </button>
+          )}
+
           {/* Tour button */}
           {collapsed ? (
             <Tooltip content="Take a Tour" side="right" className="w-full">
@@ -232,32 +293,10 @@ export function AppShell({ children }: AppShellProps) {
               aria-label="Take a Tour"
             >
               <Compass className="h-5 w-5 shrink-0" />
-              <span className="flex-1">Take a Tour</span>
+              <span>Take a Tour</span>
               {!tourCompleted && (
                 <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
               )}
-            </button>
-          )}
-
-          {/* Theme toggle */}
-          {collapsed ? (
-            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right" className="w-full">
-              <button
-                onClick={toggleTheme}
-                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
-                aria-label="Toggle theme"
-              >
-                {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              </button>
-            </Tooltip>
-          ) : (
-            <button
-              onClick={toggleTheme}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
-              aria-label="Toggle theme"
-            >
-              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
             </button>
           )}
 
@@ -296,15 +335,15 @@ export function AppShell({ children }: AppShellProps) {
                   <button
                     onClick={() => {
                       setUserMenuOpen(false);
-                      navigate({ to: "/profile" });
+                      navigate({ to: "/settings" });
                     }}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
                       "text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]",
                     )}
                   >
-                    <User className="h-4 w-4" />
-                    Profile
+                    <Settings className="h-4 w-4" />
+                    Settings
                   </button>
                   <button
                     onClick={() => {
@@ -348,6 +387,9 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Command Palette */}
       <CommandPalette />
+
+      {/* Alerts Panel */}
+      <AlertsPanel open={alertsPanelOpen} onClose={() => setAlertsPanelOpen(false)} />
 
       {/* Welcome Tour */}
       <WelcomeTour />

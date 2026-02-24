@@ -447,6 +447,53 @@ class TestTradePlanViewSet:
         assert response.status_code == http_status.HTTP_400_BAD_REQUEST
 
     @pytest.mark.django_db
+    def test_delete_closed_win_trade(self, auth_client, user):
+        """DELETE removes a CLOSED_WIN trade."""
+        stock = StockFactory(ticker="DEL3")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.CLOSED_WIN,
+            actual_pnl=Decimal("100.00"),
+            setup=None,
+        )
+
+        response = auth_client.delete(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_204_NO_CONTENT
+        assert not TradePlan.objects.filter(pk=plan.pk).exists()
+
+    @pytest.mark.django_db
+    def test_delete_closed_loss_trade(self, auth_client, user):
+        """DELETE removes a CLOSED_LOSS trade."""
+        stock = StockFactory(ticker="DEL4")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.CLOSED_LOSS,
+            actual_pnl=Decimal("-50.00"),
+            setup=None,
+        )
+
+        response = auth_client.delete(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_204_NO_CONTENT
+        assert not TradePlan.objects.filter(pk=plan.pk).exists()
+
+    @pytest.mark.django_db
+    def test_delete_cancelled_trade(self, auth_client, user):
+        """DELETE removes a CANCELLED trade."""
+        stock = StockFactory(ticker="DEL5")
+        plan = TradePlanFactory(
+            user=user,
+            stock=stock,
+            status=TradeStatus.CANCELLED,
+            setup=None,
+        )
+
+        response = auth_client.delete(f"{self.TRADES_URL}{plan.pk}/")
+        assert response.status_code == http_status.HTTP_204_NO_CONTENT
+        assert not TradePlan.objects.filter(pk=plan.pk).exists()
+
+    @pytest.mark.django_db
     def test_from_setup_creates_plan(self, auth_client, user):
         """POST /from-setup/{id}/ creates a plan from a setup."""
         stock = StockFactory(ticker="FS1")

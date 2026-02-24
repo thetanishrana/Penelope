@@ -14,6 +14,7 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
 import { Route as AuthenticatedPortfolioRouteImport } from './routes/_authenticated/portfolio'
 import { Route as AuthenticatedBacktestRouteImport } from './routes/_authenticated/backtest'
@@ -47,6 +48,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedProfileRoute = AuthenticatedProfileRouteImport.update({
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/backtest': typeof AuthenticatedBacktestRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/settings': typeof AuthenticatedSettingsRoute
   '/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
   '/trade-planner/$id': typeof AuthenticatedTradePlannerIdRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/backtest': typeof AuthenticatedBacktestRoute
   '/portfolio': typeof AuthenticatedPortfolioRoute
   '/profile': typeof AuthenticatedProfileRoute
+  '/settings': typeof AuthenticatedSettingsRoute
   '/': typeof AuthenticatedIndexRoute
   '/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/_authenticated/backtest': typeof AuthenticatedBacktestRoute
   '/_authenticated/portfolio': typeof AuthenticatedPortfolioRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/discover/$setupId': typeof AuthenticatedDiscoverSetupIdRoute
   '/_authenticated/stocks/$ticker': typeof AuthenticatedStocksTickerRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
     | '/backtest'
     | '/portfolio'
     | '/profile'
+    | '/settings'
     | '/discover/$setupId'
     | '/stocks/$ticker'
     | '/trade-planner/$id'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/backtest'
     | '/portfolio'
     | '/profile'
+    | '/settings'
     | '/'
     | '/discover/$setupId'
     | '/stocks/$ticker'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/_authenticated/backtest'
     | '/_authenticated/portfolio'
     | '/_authenticated/profile'
+    | '/_authenticated/settings'
     | '/_authenticated/'
     | '/_authenticated/discover/$setupId'
     | '/_authenticated/stocks/$ticker'
@@ -251,6 +263,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/profile': {
@@ -330,6 +349,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedBacktestRoute: typeof AuthenticatedBacktestRoute
   AuthenticatedPortfolioRoute: typeof AuthenticatedPortfolioRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedDiscoverSetupIdRoute: typeof AuthenticatedDiscoverSetupIdRoute
   AuthenticatedStocksTickerRoute: typeof AuthenticatedStocksTickerRoute
@@ -344,6 +364,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedBacktestRoute: AuthenticatedBacktestRoute,
   AuthenticatedPortfolioRoute: AuthenticatedPortfolioRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedDiscoverSetupIdRoute: AuthenticatedDiscoverSetupIdRoute,
   AuthenticatedStocksTickerRoute: AuthenticatedStocksTickerRoute,
