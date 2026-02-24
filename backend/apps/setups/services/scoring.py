@@ -24,6 +24,7 @@ BASELINE_WIN_RATES: dict[str, float] = {
     SetupType.BULLISH_ENGULFING: 0.48,
     SetupType.BEARISH_ENGULFING: 0.47,
     SetupType.BREAKDOWN: 0.48,
+    SetupType.EPISODIC_PIVOT: 0.52,
 }
 
 # Default win rate for any unknown setup type.

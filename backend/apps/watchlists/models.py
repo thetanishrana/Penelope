@@ -63,6 +63,13 @@ class WatchlistItem(models.Model):
         blank=True,
         help_text="Trigger an alert when price drops below this level.",
     )
+    added_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        help_text="Stock close price at the time this item was added.",
+    )
 
     added_at = models.DateTimeField(auto_now_add=True)
 
@@ -114,6 +121,10 @@ class PriceAlert(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "-created_at"]),
+            models.Index(fields=["user", "is_read"]),
+        ]
         verbose_name = "price alert"
         verbose_name_plural = "price alerts"
 

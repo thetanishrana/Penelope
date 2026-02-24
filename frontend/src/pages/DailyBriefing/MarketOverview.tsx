@@ -1,11 +1,42 @@
-import { motion } from "framer-motion";
-import { TrendingUp, TrendingDown, Activity } from "lucide-react";
+import { m } from "framer-motion";
+import { TrendingUp, TrendingDown, Activity, BarChart3, ArrowUpDown } from "lucide-react";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import type { MarketIndex } from "@/types";
 
 interface MarketOverviewProps {
   indices: MarketIndex[];
-  vix: number;
+  vix?: number;
+  marketBreadth?: string;
+  trendStatus?: string;
+}
+
+/** Derive market status from current time using proper America/New_York timezone */
+function getMarketStatus(): { label: string; color: string; dotColor: string } {
+  const now = new Date();
+  const etStr = now.toLocaleString("en-US", { timeZone: "America/New_York" });
+  const et = new Date(etStr);
+  const etMinutes = et.getHours() * 60 + et.getMinutes();
+
+  const preMarketOpen = 4 * 60;      // 4:00 AM ET
+  const marketOpen = 9 * 60 + 30;     // 9:30 AM ET
+  const marketClose = 16 * 60;        // 4:00 PM ET
+  const afterHoursClose = 20 * 60;    // 8:00 PM ET
+
+  const isWeekday = et.getDay() >= 1 && et.getDay() <= 5;
+
+  if (!isWeekday) {
+    return { label: "Closed", color: "text-[var(--text-tertiary)]", dotColor: "bg-[var(--text-tertiary)]" };
+  }
+  if (etMinutes >= marketOpen && etMinutes < marketClose) {
+    return { label: "Market Open", color: "text-emerald-500", dotColor: "bg-emerald-500" };
+  }
+  if (etMinutes >= preMarketOpen && etMinutes < marketOpen) {
+    return { label: "Pre-Market", color: "text-amber-500", dotColor: "bg-amber-500" };
+  }
+  if (etMinutes >= marketClose && etMinutes < afterHoursClose) {
+    return { label: "After Hours", color: "text-amber-500", dotColor: "bg-amber-500" };
+  }
+  return { label: "Closed", color: "text-[var(--text-tertiary)]", dotColor: "bg-[var(--text-tertiary)]" };
 }
 
 function IndexCard({ index }: { index: MarketIndex }) {
@@ -26,7 +57,7 @@ function IndexCard({ index }: { index: MarketIndex }) {
     : "shadow-rose-500/5";
 
   return (
-    <motion.div
+    <m.div
       whileHover={{ y: -2 }}
       transition={{ type: "spring", stiffness: 400, damping: 25 }}
       className={cn(
@@ -44,13 +75,10 @@ function IndexCard({ index }: { index: MarketIndex }) {
           ) : (
             <TrendingDown className="h-4 w-4 text-rose-500" />
           )}
-          <span className="text-sm font-medium text-[var(--text-secondary)]">
+          <span className="text-sm font-medium text-[var(--text-primary)]">
             {index.name}
           </span>
         </div>
-        <span className="text-xs text-[var(--text-tertiary)]">
-          {index.symbol}
-        </span>
       </div>
 
       <div className="mt-3">
@@ -67,12 +95,14 @@ function IndexCard({ index }: { index: MarketIndex }) {
           </span>
         </div>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
-export default function MarketOverview({ indices, vix }: MarketOverviewProps) {
-  if (indices.length === 0 && !vix) {
+export default function MarketOverview({ indices, marketBreadth, trendStatus }: MarketOverviewProps) {
+  const marketStatus = getMarketStatus();
+
+  if (indices.length === 0) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-6 text-center">
         <Activity className="mx-auto mb-2 h-6 w-6 text-[var(--text-tertiary)]" />
@@ -80,45 +110,50 @@ export default function MarketOverview({ indices, vix }: MarketOverviewProps) {
           Market data unavailable
         </p>
         <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-          Data will appear when the market is open.
+          Check your Polygon API key in Profile settings.
         </p>
       </div>
     );
   }
 
-  // Build display indices: always show S&P 500, NASDAQ, VIX
-  const displayIndices: MarketIndex[] =
-    indices.length > 0
-      ? indices
-      : [
-          {
-            symbol: "SPY",
-            name: "S&P 500",
-            price: 0,
-            change: 0,
-            change_percent: 0,
-          },
-          {
-            symbol: "QQQ",
-            name: "NASDAQ",
-            price: 0,
-            change: 0,
-            change_percent: 0,
-          },
-          {
-            symbol: "VIX",
-            name: "VIX",
-            price: vix,
-            change: 0,
-            change_percent: 0,
-          },
-        ];
+  const displayIndices: MarketIndex[] = indices;
+
+  const hasBreadthOrTrend = marketBreadth || trendStatus;
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      {displayIndices.slice(0, 3).map((index) => (
-        <IndexCard key={index.symbol} index={index} />
-      ))}
+    <div className="space-y-3">
+      {/* Market Status Badge */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className={cn("inline-block h-2 w-2 rounded-full", marketStatus.dotColor)} />
+          <span className={cn("text-xs font-medium", marketStatus.color)}>
+            {marketStatus.label}
+          </span>
+        </div>
+        {hasBreadthOrTrend && (
+          <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
+            {marketBreadth && (
+              <span className="flex items-center gap-1">
+                <BarChart3 className="h-3 w-3" />
+                Breadth: <span className="font-medium text-[var(--text-primary)]">{marketBreadth}</span>
+              </span>
+            )}
+            {trendStatus && (
+              <span className="flex items-center gap-1">
+                <ArrowUpDown className="h-3 w-3" />
+                Trend: <span className="font-medium text-[var(--text-primary)]">{trendStatus}</span>
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Index Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {displayIndices.slice(0, 3).map((index) => (
+          <IndexCard key={index.symbol} index={index} />
+        ))}
+      </div>
     </div>
   );
 }

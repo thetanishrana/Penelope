@@ -1,6 +1,8 @@
-import { motion } from "framer-motion";
+import { useNavigate } from "@tanstack/react-router";
+import { m } from "framer-motion";
+import { RefreshCw } from "lucide-react";
 import { useSectorSummary } from "@/api/endpoints";
-import { useFilterStore } from "@/stores/filterStore";
+import { Route } from "@/routes/_authenticated/discover/index";
 import { cn } from "@/lib/utils";
 
 const ALL_SECTORS = [
@@ -44,8 +46,10 @@ function getIntensityClass(count: number, maxCount: number): string {
 }
 
 export default function SectorHeatmap() {
-  const { data: sectorData, isLoading } = useSectorSummary();
-  const { sector: activeSector, setFilter } = useFilterStore();
+  const { data: sectorData, isLoading, error, refetch } = useSectorSummary();
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const activeSector = search.sector ?? "";
 
   if (isLoading) {
     return (
@@ -65,6 +69,26 @@ export default function SectorHeatmap() {
     );
   }
 
+  if (error) {
+    return (
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-5">
+        <h3 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+          Sector Heatmap
+        </h3>
+        <div className="text-center">
+          <p className="text-xs text-rose-500">Failed to load sectors</p>
+          <button
+            onClick={() => refetch()}
+            className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Build a map from sector name to count
   const countMap = new Map<string, number>();
   sectorData?.forEach((s) => {
@@ -74,11 +98,13 @@ export default function SectorHeatmap() {
   const maxCount = Math.max(...(sectorData?.map((s) => s.count) ?? [0]));
 
   function handleSectorClick(sector: string) {
-    if (activeSector === sector) {
-      setFilter("sector", "");
-    } else {
-      setFilter("sector", sector);
-    }
+    navigate({
+      search: (prev) => ({
+        ...prev,
+        sector: activeSector === sector ? undefined : sector,
+        page: undefined,
+      }),
+    });
   }
 
   return (
@@ -92,7 +118,7 @@ export default function SectorHeatmap() {
           const isActive = activeSector === sector;
 
           return (
-            <motion.button
+            <m.button
               key={sector}
               onClick={() => handleSectorClick(sector)}
               whileHover={{ scale: 1.03 }}
@@ -110,7 +136,7 @@ export default function SectorHeatmap() {
               <span className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 {count} setup{count !== 1 ? "s" : ""}
               </span>
-            </motion.button>
+            </m.button>
           );
         })}
       </div>

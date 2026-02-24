@@ -25,11 +25,15 @@ env = environ.Env(
 
 # Read .env file if it exists
 env_file = BASE_DIR / ".env"
+if not env_file.is_file():
+    # Fallback to project root .env (for local dev outside Docker)
+    env_file = BASE_DIR.parent / ".env"
 if env_file.is_file():
     environ.Env.read_env(str(env_file))
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="insecure-dev-key-change-in-production")
+# Dev and test settings override this; prod.py requires the env var.
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
@@ -69,6 +73,7 @@ LOCAL_APPS = [
     "apps.trades",
     "apps.briefings",
     "apps.watchlists",
+    "apps.backtests",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -142,8 +147,9 @@ AUTHENTICATION_BACKENDS = [
 
 # Google OAuth
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")
-DATA_PROVIDER = env("DATA_PROVIDER", default="yfinance")
+DATA_PROVIDER = env("DATA_PROVIDER", default="polygon")
 POLYGON_API_KEY = env("POLYGON_API_KEY", default="")
+MASSIVE_API_KEY = env("MASSIVE_API_KEY", default=env("POLYGON_API_KEY", default=""))
 
 SITE_ID = 1
 

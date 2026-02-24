@@ -1,12 +1,13 @@
 import { useState, useEffect, type ReactNode } from "react";
-import { Link, useNavigate, useMatchRoute } from "@tanstack/react-router";
-import { motion, AnimatePresence } from "framer-motion";
+import { Link, useNavigate, useLocation } from "@tanstack/react-router";
+import { m, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
   Search,
   LineChart,
   Briefcase,
   Eye,
+  FlaskConical,
   ChevronLeft,
   ChevronRight,
   LogOut,
@@ -15,19 +16,20 @@ import {
   Compass,
   Sun,
   Moon,
+  Monitor,
+  Settings,
   Bell,
-  ArrowUpRight,
-  ArrowDownRight,
-  X,
 } from "lucide-react";
-import { cn, formatCurrency } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui";
+import { dropdownVariants } from "@/components/motion";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
-import { useLogout, usePriceAlerts, useMarkAlertsRead } from "@/api/endpoints";
+import { useLogout, usePriceAlerts } from "@/api/endpoints";
 import MobileNav from "./MobileNav";
 import CommandPalette from "./CommandPalette";
+import AlertsPanel from "./AlertsPanel";
 import WelcomeTour from "@/components/guidance/WelcomeTour";
 import TourFAB from "@/components/guidance/TourFAB";
 
@@ -51,6 +53,12 @@ const navSections = [
       { label: "Watchlists", path: "/watchlists", icon: Eye, shortcut: "5" },
     ],
   },
+  {
+    label: "Analysis",
+    items: [
+      { label: "Backtest", path: "/backtest", icon: FlaskConical, shortcut: "6" },
+    ],
+  },
 ] as const;
 
 const allNavItems = navSections.flatMap((s) => [...s.items]);
@@ -62,8 +70,11 @@ function SidebarLink({
   item: (typeof navSections)[number]["items"][number];
   collapsed: boolean;
 }) {
-  const matchRoute = useMatchRoute();
-  const isActive = !!matchRoute({ to: item.path, fuzzy: item.path !== "/" });
+  const { pathname } = useLocation();
+  const isActive =
+    item.path === "/"
+      ? pathname === "/"
+      : pathname === item.path || pathname.startsWith(item.path + "/");
 
   return (
     <Link
@@ -78,7 +89,7 @@ function SidebarLink({
       )}
     >
       {isActive && (
-        <motion.div
+        <m.div
           layoutId="sidebar-active"
           className="absolute inset-0 rounded-md bg-[var(--sidebar-active)]"
           transition={{
@@ -104,16 +115,14 @@ function SidebarLink({
 export function AppShell({ children }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [alertsOpen, setAlertsOpen] = useState(false);
-
+  const [alertsPanelOpen, setAlertsPanelOpen] = useState(false);
   const { user, logout } = useAuthStore();
-  const { data: alertsData } = usePriceAlerts(true);
-  const markRead = useMarkAlertsRead();
-  const unreadCount = alertsData?.results?.length ?? 0;
   const { startTour, tourCompleted } = useGuidanceStore();
-  const { theme, toggleTheme } = useThemeStore();
+  const { theme, preference, toggleTheme } = useThemeStore();
   const navigate = useNavigate();
   const logoutMutation = useLogout();
+  const { data: unreadAlerts } = usePriceAlerts(true);
+  const unreadCount = unreadAlerts?.results?.length ?? 0;
 
   function handleLogout() {
     const { refreshToken } = useAuthStore.getState();
@@ -151,21 +160,25 @@ export function AppShell({ children }: AppShellProps) {
         )}
       >
         {/* Logo / Brand */}
-        <div className="flex h-14 items-center justify-between px-4">
+        <div className={cn(
+          "flex h-14 items-center",
+          collapsed ? "px-2" : "justify-between px-4",
+        )}>
           {!collapsed && (
             <span className="text-lg font-bold tracking-tight">Penelope</span>
           )}
           <button
             onClick={() => setCollapsed(!collapsed)}
             className={cn(
-              "rounded-md p-1.5 transition-colors",
-              "hover:bg-[var(--sidebar-hover)]",
-              collapsed && "mx-auto",
+              "rounded-md transition-colors hover:bg-[var(--sidebar-hover)]",
+              collapsed
+                ? "flex w-full items-center justify-center px-2 py-2.5"
+                : "p-1.5",
             )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-5 w-5 shrink-0" />
             ) : (
               <ChevronLeft className="h-4 w-4" />
             )}
@@ -205,9 +218,63 @@ export function AppShell({ children }: AppShellProps) {
             </div>
           )}
 
+          {/* Alerts bell */}
+          {collapsed ? (
+            <Tooltip content="Price Alerts" side="right" className="w-full">
+              <button
+                onClick={() => setAlertsPanelOpen(true)}
+                className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+                aria-label="Price Alerts"
+              >
+                <Bell className="h-5 w-5 shrink-0" />
+                {unreadCount > 0 && (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold leading-none text-white">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              onClick={() => setAlertsPanelOpen(true)}
+              className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+              aria-label="Price Alerts"
+            >
+              <Bell className="h-5 w-5 shrink-0" />
+              <span>Alerts</span>
+              {unreadCount > 0 && (
+                <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold leading-none text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          {/* Theme toggle */}
+          {collapsed ? (
+            <Tooltip content={preference === "system" ? "System theme" : theme === "dark" ? "Light mode" : "Dark mode"} side="right" className="w-full">
+              <button
+                onClick={toggleTheme}
+                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+                aria-label="Toggle theme"
+              >
+                {preference === "system" ? <Monitor className="h-5 w-5" /> : theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              onClick={toggleTheme}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
+              aria-label="Toggle theme"
+            >
+              {preference === "system" ? <Monitor className="h-5 w-5" /> : theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+              <span>{preference === "system" ? "System" : theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+            </button>
+          )}
+
           {/* Tour button */}
           {collapsed ? (
-            <Tooltip content="Take a Tour" side="right">
+            <Tooltip content="Take a Tour" side="right" className="w-full">
               <button
                 onClick={startTour}
                 className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-accent hover:bg-[var(--sidebar-hover)]"
@@ -226,32 +293,10 @@ export function AppShell({ children }: AppShellProps) {
               aria-label="Take a Tour"
             >
               <Compass className="h-5 w-5 shrink-0" />
-              <span className="flex-1">Take a Tour</span>
+              <span>Take a Tour</span>
               {!tourCompleted && (
                 <span className="h-2 w-2 animate-pulse rounded-full bg-accent" />
               )}
-            </button>
-          )}
-
-          {/* Theme toggle */}
-          {collapsed ? (
-            <Tooltip content={theme === "dark" ? "Light mode" : "Dark mode"} side="right">
-              <button
-                onClick={toggleTheme}
-                className="flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
-                aria-label="Toggle theme"
-              >
-                {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              </button>
-            </Tooltip>
-          ) : (
-            <button
-              onClick={toggleTheme}
-              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
-              aria-label="Toggle theme"
-            >
-              {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-              <span>{theme === "dark" ? "Light Mode" : "Dark Mode"}</span>
             </button>
           )}
 
@@ -274,139 +319,55 @@ export function AppShell({ children }: AppShellProps) {
               )}
             </button>
 
-            {userMenuOpen && (
-              <div
-                className={cn(
-                  "absolute bottom-full mb-1 rounded-lg border p-1",
-                  "border-[var(--border-secondary)] bg-[var(--bg-card)]",
-                  collapsed ? "left-full ml-2" : "left-0 w-full",
-                )}
-              >
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    navigate({ to: "/profile" });
-                  }}
+            <AnimatePresence>
+              {userMenuOpen && (
+                <m.div
+                  variants={dropdownVariants}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                    "text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]",
+                    "absolute bottom-full mb-1 rounded-lg border p-1",
+                    "border-[var(--border-secondary)] bg-[var(--bg-card)]",
+                    collapsed ? "left-full ml-2" : "left-0 w-full",
                   )}
                 >
-                  <User className="h-4 w-4" />
-                  Profile
-                </button>
-                <button
-                  onClick={() => {
-                    setUserMenuOpen(false);
-                    handleLogout();
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                    "text-market-red hover:bg-[var(--bg-tertiary)]",
-                  )}
-                >
-                  <LogOut className="h-4 w-4" />
-                  Logout
-                </button>
-              </div>
-            )}
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      navigate({ to: "/settings" });
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                      "text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]",
+                    )}
+                  >
+                    <Settings className="h-4 w-4" />
+                    Settings
+                  </button>
+                  <button
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className={cn(
+                      "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+                      "text-market-red hover:bg-[var(--bg-tertiary)]",
+                    )}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </m.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </aside>
 
       {/* Main content */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top bar with alerts */}
-        <div className="hidden md:flex items-center justify-end gap-2 border-b border-[var(--border-primary)] bg-[var(--bg-secondary)] px-6 py-2">
-          <div className="relative">
-            <button
-              onClick={() => setAlertsOpen(!alertsOpen)}
-              className="relative rounded-md p-2 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]"
-              aria-label="Price alerts"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </span>
-              )}
-            </button>
-
-            <AnimatePresence>
-              {alertsOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  className="absolute right-0 top-full z-50 mt-1 w-80 rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] shadow-xl"
-                >
-                  <div className="flex items-center justify-between border-b border-[var(--border-primary)] px-4 py-3">
-                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                      Price Alerts
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      {unreadCount > 0 && (
-                        <button
-                          onClick={() => markRead.mutate()}
-                          className="text-xs text-accent hover:underline"
-                        >
-                          Mark all read
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setAlertsOpen(false)}
-                        className="rounded p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="max-h-64 overflow-y-auto">
-                    {unreadCount === 0 ? (
-                      <p className="px-4 py-6 text-center text-sm text-[var(--text-tertiary)]">
-                        No unread alerts
-                      </p>
-                    ) : (
-                      alertsData?.results?.map((alert) => (
-                        <div
-                          key={alert.id}
-                          className="flex items-start gap-3 border-b border-[var(--border-primary)] px-4 py-3 last:border-0"
-                        >
-                          <div
-                            className={cn(
-                              "mt-0.5 rounded-full p-1",
-                              alert.alert_type === "ABOVE"
-                                ? "bg-emerald-500/10 text-emerald-500"
-                                : "bg-rose-500/10 text-rose-500",
-                            )}
-                          >
-                            {alert.alert_type === "ABOVE" ? (
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            ) : (
-                              <ArrowDownRight className="h-3.5 w-3.5" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium text-[var(--text-primary)]">
-                              {alert.stock.ticker}
-                            </p>
-                            <p className="text-xs text-[var(--text-secondary)]">
-                              {alert.alert_type === "ABOVE" ? "Above" : "Below"}{" "}
-                              {formatCurrency(alert.threshold_price)} — triggered at{" "}
-                              {formatCurrency(alert.triggered_price)}
-                            </p>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        <main className="flex-1 overflow-y-auto bg-[var(--bg-primary)] p-6 pb-20 md:pb-6">
+        <main className="relative flex-1 overflow-y-auto bg-[var(--bg-primary)] p-6 pb-20 md:pb-6">
           {children}
         </main>
 
@@ -426,6 +387,9 @@ export function AppShell({ children }: AppShellProps) {
 
       {/* Command Palette */}
       <CommandPalette />
+
+      {/* Alerts Panel */}
+      <AlertsPanel open={alertsPanelOpen} onClose={() => setAlertsPanelOpen(false)} />
 
       {/* Welcome Tour */}
       <WelcomeTour />

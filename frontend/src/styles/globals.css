@@ -247,3 +247,74 @@ body {
   animation: btn-shimmer 0.8s ease-out 1.5s 1 forwards;
   pointer-events: none;
 }
+
+/* ─── Subdue native date picker indicator ─── */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+/* ─── Shake (form error feedback) ─── */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+/* ─── Status pulse (connected indicator) ─── */
+@keyframes status-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+  70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+}
+
+.status-dot-pulse {
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+/* ─── Price flash animations ─── */
+@keyframes flash-green {
+  0% { background-color: rgba(16, 185, 129, 0.18); }
+  100% { background-color: transparent; }
+}
+
+@keyframes flash-red {
+  0% { background-color: rgba(244, 63, 94, 0.18); }
+  100% { background-color: transparent; }
+}
+
+.flash-green {
+  animation: flash-green 0.8s ease-out;
+}
+
+.flash-red {
+  animation: flash-red 0.8s ease-out;
+}
+
+/* ─── Sparkline draw animation ─── */
+@keyframes sparkline-draw {
+  from { stroke-dashoffset: var(--sparkline-length, 300); }
+  to { stroke-dashoffset: 0; }
+}
+
+.sparkline-animate {
+  stroke-dasharray: var(--sparkline-length, 300);
+  animation: sparkline-draw 0.6s ease-out forwards;
+}
+
+/* ─── Reduced motion ─── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

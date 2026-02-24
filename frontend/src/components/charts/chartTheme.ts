@@ -42,6 +42,7 @@ function timeToDate(time: Time): Date {
 export function swingTickMarkFormatter(
   time: Time,
   tickMarkType: TickMarkType,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _locale: string,
 ): string {
   const d = timeToDate(time);

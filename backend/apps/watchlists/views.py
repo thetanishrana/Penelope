@@ -6,11 +6,13 @@ Provides a ModelViewSet for Watchlist objects with item management actions.
 
 import logging
 
+from django.db.models import DecimalField, FloatField, Prefetch, Subquery, OuterRef
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.market_data.models import DailyBar
 from apps.watchlists.models import PriceAlert, Watchlist, WatchlistItem
 from apps.watchlists.serializers import (
     PriceAlertSerializer,
@@ -48,9 +50,52 @@ class WatchlistViewSet(viewsets.ModelViewSet):
     pagination_class = StandardResultsSetPagination
 
     def get_queryset(self):
-        return (
-            Watchlist.objects.filter(user=self.request.user)
-            .prefetch_related("items__stock")
+        latest_bar = DailyBar.objects.filter(
+            stock=OuterRef("stock"),
+        ).order_by("-time")
+
+        annotated_items = (
+            WatchlistItem.objects.select_related("stock")
+            .annotate(
+                latest_close=Subquery(
+                    latest_bar.values("close")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_open=Subquery(
+                    latest_bar.values("open")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_high=Subquery(
+                    latest_bar.values("high")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_low=Subquery(
+                    latest_bar.values("low")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_volume=Subquery(latest_bar.values("volume")[:1]),
+                prev_close=Subquery(
+                    latest_bar.values("close")[1:2],
+                    output_field=DecimalField(),
+                ),
+                latest_bar_date=Subquery(latest_bar.values("time")[:1]),
+                latest_rsi_14=Subquery(
+                    latest_bar.values("rsi_14")[:1],
+                    output_field=FloatField(),
+                ),
+                latest_ema_50=Subquery(
+                    latest_bar.values("ema_50")[:1],
+                    output_field=DecimalField(),
+                ),
+                latest_relative_volume=Subquery(
+                    latest_bar.values("relative_volume")[:1],
+                    output_field=FloatField(),
+                ),
+            )
+        )
+
+        return Watchlist.objects.filter(user=self.request.user).prefetch_related(
+            Prefetch("items", queryset=annotated_items),
         )
 
     def perform_create(self, serializer):
@@ -82,11 +127,20 @@ class WatchlistViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        # Record the stock's latest close as added_price
+        latest_bar = (
+            DailyBar.objects.filter(stock=stock)
+            .order_by("-time")
+            .values_list("close", flat=True)
+            .first()
+        )
+
         item = WatchlistItem.objects.create(
             watchlist=watchlist,
             stock=stock,
             alert_price_above=serializer.validated_data.get("alert_price_above"),
             alert_price_below=serializer.validated_data.get("alert_price_below"),
+            added_price=latest_bar,
         )
 
         logger.info(

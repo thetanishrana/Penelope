@@ -1,8 +1,9 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { format, parseISO, isToday, isTomorrow, addDays, isSameDay } from "date-fns";
 import { Calendar, Megaphone, BarChart3, FileText, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { staggerContainer, staggerItem } from "@/components/motion";
+import { EmptyState } from "@/components/ui";
 import type { Catalyst } from "@/types";
 
 interface CatalystCalendarProps {
@@ -40,8 +41,19 @@ const CATALYST_TYPE_CONFIG: Record<
   },
 };
 
+/** Parse a date string safely — append T12:00:00 to date-only strings to avoid UTC off-by-one */
+function safeParse(dateStr: string): Date {
+  if (dateStr.length === 10) return parseISO(dateStr + "T12:00:00");
+  return parseISO(dateStr);
+}
+
+/** Check if a date string includes a time component */
+function hasTimeComponent(dateStr: string): boolean {
+  return dateStr.length > 10 && dateStr.includes("T");
+}
+
 function getDateLabel(dateStr: string): string {
-  const date = parseISO(dateStr);
+  const date = safeParse(dateStr);
   if (isToday(date)) return "Today";
   if (isTomorrow(date)) return "Tomorrow";
   return format(date, "EEEE, MMM d");
@@ -53,13 +65,13 @@ function groupByDate(catalysts: Catalyst[]): Map<string, Catalyst[]> {
   const fiveDaysOut = addDays(today, 5);
 
   const filtered = catalysts.filter((c) => {
-    const date = parseISO(c.event_date);
+    const date = safeParse(c.event_date);
     return date >= today && date <= fiveDaysOut;
   });
 
   // Sort by date
   filtered.sort(
-    (a, b) => parseISO(a.event_date).getTime() - parseISO(b.event_date).getTime(),
+    (a, b) => safeParse(a.event_date).getTime() - safeParse(b.event_date).getTime(),
   );
 
   // Build day buckets for next 5 days
@@ -67,7 +79,7 @@ function groupByDate(catalysts: Catalyst[]): Map<string, Catalyst[]> {
     const day = addDays(today, i);
     const dayKey = format(day, "yyyy-MM-dd");
     const dayEvents = filtered.filter((c) =>
-      isSameDay(parseISO(c.event_date), day),
+      isSameDay(safeParse(c.event_date), day),
     );
     if (dayEvents.length > 0) {
       groups.set(dayKey, dayEvents);
@@ -89,9 +101,11 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
             Upcoming Catalysts
           </h3>
         </div>
-        <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
-          No upcoming catalysts in the next 5 days.
-        </p>
+        <EmptyState
+          icon={Calendar}
+          title="No upcoming catalysts"
+          description="Nothing scheduled in the next 5 days."
+        />
       </div>
     );
   }
@@ -118,7 +132,7 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
             </div>
 
             {/* Events */}
-            <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-2">
+            <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-2">
               {events.map((catalyst) => {
                 const config =
                   (CATALYST_TYPE_CONFIG[catalyst.catalyst_type] ??
@@ -126,7 +140,7 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
                 const Icon = config.icon;
 
                 return (
-                  <motion.div
+                  <m.div
                     key={catalyst.id}
                     variants={staggerItem}
                     className="flex items-start gap-3 rounded-lg border border-[var(--border-primary)] p-3 transition-colors hover:bg-[var(--bg-tertiary)]"
@@ -160,13 +174,15 @@ export default function CatalystCalendar({ catalysts }: CatalystCalendarProps) {
                         {catalyst.description}
                       </p>
                     </div>
-                    <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
-                      {format(parseISO(catalyst.event_date), "h:mm a")}
-                    </span>
-                  </motion.div>
+                    {hasTimeComponent(catalyst.event_date) && (
+                      <span className="shrink-0 text-xs text-[var(--text-tertiary)]">
+                        {format(parseISO(catalyst.event_date), "h:mm a")}
+                      </span>
+                    )}
+                  </m.div>
                 );
               })}
-            </motion.div>
+            </m.div>
           </div>
         ))}
       </div>

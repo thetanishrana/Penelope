@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 import { useTradePlans, useClosePlan } from "@/api/endpoints";
-import { Inbox } from "lucide-react";
-import { Modal, Button, Input, InfoTip } from "@/components/ui";
+import { Briefcase, Inbox } from "lucide-react";
+import { Modal, Button, Input, InfoTip, EmptyState } from "@/components/ui";
 import type { TradePlan } from "@/types";
 
 export default function PortfolioStatus() {
   const navigate = useNavigate();
-  const { data, isLoading } = useTradePlans({ status: "ACTIVE" });
+  const { data, isLoading, error } = useTradePlans({ status: "ACTIVE" });
   const closePlan = useClosePlan();
   const [closingId, setClosingId] = useState<number | null>(null);
   const [exitPrice, setExitPrice] = useState("");
@@ -33,13 +33,9 @@ export default function PortfolioStatus() {
   }
 
   function getStatusDot(plan: TradePlan) {
-    if (!plan.actual_entry_price) return "bg-amber-500";
-    const current = n(plan.actual_entry_price);
-    const entry = n(plan.entry_price);
-    if (entry === 0) return "bg-amber-500";
-    const pnlPercent = ((current - entry) / entry) * 100;
-    if (pnlPercent > 2) return "bg-emerald-500";
-    if (pnlPercent < -2) return "bg-rose-500";
+    const pnl = computePnl(plan);
+    if (pnl > 0) return "bg-emerald-500";
+    if (pnl < 0) return "bg-rose-500";
     return "bg-amber-500";
   }
 
@@ -72,9 +68,12 @@ export default function PortfolioStatus() {
   if (isLoading) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
-        <h3 className="mb-4 text-lg font-semibold text-[var(--text-primary)]">
-          Active Positions
-        </h3>
+        <div className="mb-4 flex items-center gap-2">
+          <Briefcase className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Active Positions
+          </h3>
+        </div>
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
             <div
@@ -87,22 +86,39 @@ export default function PortfolioStatus() {
     );
   }
 
+  if (error) {
+    return (
+      <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
+        <div className="mb-4 flex items-center gap-2">
+          <Briefcase className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Active Positions
+          </h3>
+        </div>
+        <p className="text-sm text-rose-500">Failed to load positions.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
-      <h3 className="mb-4 text-lg font-semibold text-[var(--text-primary)]">
-        Active Positions
-      </h3>
+      <div className="mb-4 flex items-center gap-2">
+        <Briefcase className="h-5 w-5 text-[var(--text-secondary)]" />
+        <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+          Active Positions
+        </h3>
+      </div>
 
       {positions.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <Inbox className="h-10 w-10 text-[var(--text-tertiary)]" />
-          <p className="text-sm text-[var(--text-secondary)]">
-            No active positions. Discover setups to plan your next trade.
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => navigate({ to: "/discover" })}>
-            Discover Setups
-          </Button>
-        </div>
+        <EmptyState
+          icon={Inbox}
+          title="No active positions"
+          description="Discover setups to plan your next trade."
+          action={{
+            label: "Discover Setups",
+            onClick: () => navigate({ to: "/discover" }),
+          }}
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -115,7 +131,7 @@ export default function PortfolioStatus() {
                   Entry
                 </th>
                 <th className="pb-2 pr-3 text-right font-medium text-[var(--text-secondary)]">
-                  Current
+                  Entry Fill
                 </th>
                 <th className="pb-2 pr-3 text-right font-medium text-[var(--text-secondary)]">
                   P&L ($)

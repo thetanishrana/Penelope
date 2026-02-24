@@ -2,6 +2,7 @@ import {
   useQuery,
   useMutation,
   useQueryClient,
+  keepPreviousData,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import apiClient from "./client";
@@ -21,6 +22,10 @@ import type {
   SectorSummary,
   RiskSummary,
   PortfolioAnalytics,
+  SuggestLevelsResponse,
+  BacktestRun,
+  BacktestRunCreate,
+  BacktestTrade,
   PaginatedResponse,
   AuthTokens,
   SetupFilters,
@@ -38,6 +43,7 @@ const ENDPOINTS = {
   STOCK: (ticker: string) => `/v1/stocks/${ticker}/`,
   STOCK_CATALYSTS: (ticker: string) => `/v1/stocks/${ticker}/catalysts/`,
   STOCK_BARS: (ticker: string) => `/v1/stocks/${ticker}/bars/`,
+  STOCK_FETCH_BARS: (ticker: string) => `/v1/stocks/${ticker}/fetch-bars/`,
 
   // Setups
   SETUPS: "/v1/setups/",
@@ -51,6 +57,8 @@ const ENDPOINTS = {
   CREATE_FROM_SETUP: (setupId: number) => `/v1/trade-plans/from-setup/${setupId}/`,
   ACTIVATE_PLAN: (id: number) => `/v1/trade-plans/${id}/activate/`,
   CLOSE_PLAN: (id: number) => `/v1/trade-plans/${id}/close/`,
+  CANCEL_PLAN: (id: number) => `/v1/trade-plans/${id}/cancel/`,
+  SUGGEST_LEVELS: "/v1/trade-plans/suggest/",
   RISK_SUMMARY: "/v1/trade-plans/risk-summary/",
   ANALYTICS: "/v1/trade-plans/analytics/",
 
@@ -71,6 +79,11 @@ const ENDPOINTS = {
   PRICE_ALERTS: "/v1/price-alerts/",
   PRICE_ALERT_MARK_READ: "/v1/price-alerts/mark-read/",
   PRICE_ALERT_READ: (id: number) => `/v1/price-alerts/${id}/read/`,
+
+  // Backtests
+  BACKTESTS: "/v1/backtests/",
+  BACKTEST: (id: number) => `/v1/backtests/${id}/`,
+  BACKTEST_TRADES: (id: number) => `/v1/backtests/${id}/trades/`,
 
   // Auth
   TOKEN_REFRESH: "/v1/auth/token/refresh/",
@@ -118,6 +131,13 @@ export const queryKeys = {
     all: ["watchlists"] as const,
     list: ["watchlists", "list"] as const,
     detail: (id: number) => ["watchlists", "detail", id] as const,
+  },
+  backtests: {
+    all: ["backtests"] as const,
+    list: ["backtests", "list"] as const,
+    detail: (id: number) => ["backtests", "detail", id] as const,
+    trades: (id: number, page?: number) =>
+      ["backtests", "trades", id, page] as const,
   },
   priceAlerts: {
     all: ["priceAlerts"] as const,
@@ -190,6 +210,23 @@ export function useStockBars(ticker: string) {
   });
 }
 
+export function useFetchStockBars() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (ticker: string) => {
+      const { data } = await apiClient.post<{
+        bars_fetched: number;
+        indicators_computed: number;
+      }>(ENDPOINTS.STOCK_FETCH_BARS(ticker));
+      return data;
+    },
+    onSuccess: (_data, ticker) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.stocks.bars(ticker) });
+    },
+  });
+}
+
 /* ═══════════════════════════════════════════════
    Setup Hooks
    ═══════════════════════════════════════════════ */
@@ -220,6 +257,7 @@ export function useSetups(filters?: SetupFilters) {
       return data;
     },
     staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -235,7 +273,7 @@ export function useSetup(id: number) {
   });
 }
 
-export function useSetupChartData(id: number) {
+export function useSetupChartData(id: number, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: queryKeys.setups.chartData(id),
     queryFn: async () => {
@@ -246,7 +284,7 @@ export function useSetupChartData(id: number) {
     },
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
-    enabled: id > 0,
+    enabled: id > 0 && (options?.enabled ?? true),
   });
 }
 
@@ -259,6 +297,7 @@ export function useSectorSummary() {
       );
       return data;
     },
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -296,21 +335,15 @@ export function useCreateTradePlan() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (
-      plan: Omit<
-        TradePlan,
-        | "id"
-        | "user"
-        | "stock"
-        | "setup"
-        | "status"
-        | "actual_entry_price"
-        | "actual_exit_price"
-        | "actual_pnl"
-        | "created_at"
-        | "updated_at"
-      > & { stock_id: number; setup_id?: number },
-    ) => {
+    mutationFn: async (plan: {
+      stock_id: number;
+      entry_price: number;
+      stop_loss: number;
+      target_price: number;
+      risk_percent?: number;
+      setup_id?: number;
+      notes?: string;
+    }) => {
       const { data } = await apiClient.post<TradePlan>(
         ENDPOINTS.TRADE_PLANS,
         plan,
@@ -339,28 +372,7 @@ export function useUpdateTradePlan() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
-      queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
-    },
-  });
-}
-
-export function useCreatePlanFromSetup() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async (payload: {
-      setup_id: number;
-      account_size?: number;
-      risk_percent?: number;
-    }) => {
-      const { data } = await apiClient.post<TradePlan>(
-        ENDPOINTS.CREATE_FROM_SETUP(payload.setup_id),
-        { account_size: payload.account_size, risk_percent: payload.risk_percent },
-      );
-      return data;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.detail(data.id) });
     },
   });
 }
@@ -415,6 +427,52 @@ export function useClosePlan() {
   });
 }
 
+export function useCancelPlan() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.post<TradePlan>(
+        ENDPOINTS.CANCEL_PLAN(id),
+      );
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
+    },
+  });
+}
+
+export function useDeleteTradePlan() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await apiClient.delete(ENDPOINTS.TRADE_PLAN(id));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+    },
+  });
+}
+
+export function useSuggestLevels() {
+  return useMutation({
+    mutationFn: async (payload: {
+      ticker: string;
+      entry_price: number;
+      setup_type?: string;
+    }) => {
+      const { data } = await apiClient.post<SuggestLevelsResponse>(
+        ENDPOINTS.SUGGEST_LEVELS,
+        payload,
+      );
+      return data;
+    },
+  });
+}
+
 export function useRiskSummary() {
   return useQuery({
     queryKey: queryKeys.tradePlans.riskSummary,
@@ -452,6 +510,7 @@ export function useBriefing() {
       return data;
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
+    refetchInterval: 5 * 60 * 1000, // auto-refresh every 5 minutes
   });
 }
 
@@ -618,6 +677,84 @@ export function useUpdateWatchlistItem() {
 }
 
 /* ═══════════════════════════════════════════════
+   Backtest Hooks
+   ═══════════════════════════════════════════════ */
+
+export function useBacktests() {
+  return useQuery({
+    queryKey: queryKeys.backtests.list,
+    queryFn: async () => {
+      const { data } = await apiClient.get<PaginatedResponse<BacktestRun>>(
+        ENDPOINTS.BACKTESTS,
+      );
+      return data;
+    },
+  });
+}
+
+export function useBacktest(id: number) {
+  return useQuery({
+    queryKey: queryKeys.backtests.detail(id),
+    queryFn: async () => {
+      const { data } = await apiClient.get<BacktestRun>(
+        ENDPOINTS.BACKTEST(id),
+      );
+      return data;
+    },
+    enabled: id > 0,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      if (status === "PENDING" || status === "RUNNING") return 3000;
+      return false;
+    },
+  });
+}
+
+export function useBacktestTrades(id: number, page?: number) {
+  return useQuery({
+    queryKey: queryKeys.backtests.trades(id, page),
+    queryFn: async () => {
+      const { data } = await apiClient.get<PaginatedResponse<BacktestTrade>>(
+        ENDPOINTS.BACKTEST_TRADES(id),
+        { params: { page } },
+      );
+      return data;
+    },
+    enabled: id > 0,
+  });
+}
+
+export function useCreateBacktest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: BacktestRunCreate) => {
+      const { data } = await apiClient.post<BacktestRun>(
+        ENDPOINTS.BACKTESTS,
+        payload,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.backtests.all });
+    },
+  });
+}
+
+export function useDeleteBacktest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number) => {
+      await apiClient.delete(ENDPOINTS.BACKTEST(id));
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.backtests.all });
+    },
+  });
+}
+
+/* ═══════════════════════════════════════════════
    Price Alert Hooks
    ═══════════════════════════════════════════════ */
 
@@ -642,6 +779,21 @@ export function useMarkAlertsRead() {
     mutationFn: async () => {
       const { data } = await apiClient.post<{ marked_read: number }>(
         ENDPOINTS.PRICE_ALERT_MARK_READ,
+      );
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.priceAlerts.all });
+    },
+  });
+}
+
+export function useMarkAlertRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await apiClient.post<PriceAlert>(
+        ENDPOINTS.PRICE_ALERT_READ(id),
       );
       return data;
     },
@@ -719,7 +871,7 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (updates: Partial<User>) => {
+    mutationFn: async (updates: Partial<User> & { polygon_api_key?: string }) => {
       const { data } = await apiClient.patch<User>(
         ENDPOINTS.UPDATE_PROFILE,
         updates,

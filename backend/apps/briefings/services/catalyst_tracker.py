@@ -13,7 +13,6 @@ import time
 from datetime import date, timedelta
 from typing import Any, Optional
 
-import yfinance as yf
 from django.utils import timezone
 
 from apps.briefings.models import Catalyst, CatalystType
@@ -178,6 +177,7 @@ def _fetch_and_save_earnings(stock: Stock) -> bool:
     Returns ``True`` if a catalyst was created or updated, ``False``
     if no earnings data was available.
     """
+    import yfinance as yf  # Only remaining yfinance usage — earnings calendar.
     ticker_obj = yf.Ticker(stock.ticker)
 
     try:

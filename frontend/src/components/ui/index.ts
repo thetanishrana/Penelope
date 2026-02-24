@@ -1,3 +1,4 @@
+export { default as AnimatedNumber } from "./AnimatedNumber";
 export { default as Badge } from "./Badge";
 export { default as Button } from "./Button";
 export { default as Card } from "./Card";
@@ -11,10 +12,13 @@ export { default as Modal } from "./Modal";
 export { default as PageHeader } from "./PageHeader";
 export { default as Pagination } from "./Pagination";
 export { default as Select } from "./Select";
+export { default as SignalBadge } from "./SignalBadge";
+export { getSignals } from "./SignalBadge";
 export { default as StatCard } from "./StatCard";
 export { default as Tabs } from "./Tabs";
 export { default as Toast } from "./Toast";
 export { default as ToastProvider } from "./ToastProvider";
+export { default as TabContent } from "./TabContent";
 export { default as Tooltip } from "./Tooltip";
 export { default as InfoTip } from "./InfoTip";
 
@@ -26,6 +30,7 @@ export type { ModalProps } from "./Modal";
 export type { PageHeaderProps } from "./PageHeader";
 export type { TooltipProps } from "./Tooltip";
 export type { Tab, TabsProps } from "./Tabs";
+export type { SignalType } from "./SignalBadge";
 export type { StatCardProps } from "./StatCard";
 export type { Column, DataTableProps } from "./DataTable";
 export type { PaginationProps } from "./Pagination";

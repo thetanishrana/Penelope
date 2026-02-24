@@ -1,10 +1,10 @@
-import { Link, useMatchRoute } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Search,
   LineChart,
   Briefcase,
-  Eye,
+  FlaskConical,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -13,12 +13,12 @@ const navItems = [
   { label: "Discover", path: "/discover", icon: Search },
   { label: "Planner", path: "/trade-planner", icon: LineChart },
   { label: "Portfolio", path: "/portfolio", icon: Briefcase },
-  { label: "Watch", path: "/watchlists", icon: Eye },
+  { label: "Backtest", path: "/backtest", icon: FlaskConical },
 ] as const;
 
 function MobileNavItem({ item }: { item: (typeof navItems)[number] }) {
-  const matchRoute = useMatchRoute();
-  const isActive = !!matchRoute({ to: item.path, fuzzy: item.path !== "/" });
+  const { pathname } = useLocation();
+  const isActive = item.path === "/" ? pathname === "/" : pathname.startsWith(item.path);
 
   return (
     <Link

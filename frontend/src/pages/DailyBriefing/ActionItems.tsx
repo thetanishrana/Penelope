@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -7,9 +7,12 @@ import {
   Calendar,
   Eye,
   ArrowRight,
+  Bell,
+  CircleCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { staggerContainer, staggerItem } from "@/components/motion";
+import { EmptyState } from "@/components/ui";
 import type { ActionItem } from "@/types";
 
 interface ActionItemsProps {
@@ -90,7 +93,7 @@ function ActionItemCard({ item }: { item: ActionItem }) {
 
   function handleAction() {
     if (config.action === "Plan Trade" && item.ticker) {
-      navigate({ to: "/trade-planner" });
+      navigate({ to: "/trade-planner", search: { ticker: item.ticker } });
     } else if (config.action === "Close Position") {
       navigate({ to: "/portfolio" });
     } else {
@@ -155,12 +158,18 @@ export default function ActionItems({ items }: ActionItemsProps) {
   if (sorted.length === 0) {
     return (
       <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
-        <h3 className="mb-4 text-lg font-semibold text-[var(--text-primary)]">
-          Action Items
-        </h3>
-        <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
-          No action items at this time. You're all caught up.
-        </p>
+        <div className="mb-4 flex items-center gap-2">
+          <Bell className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Action Items
+          </h3>
+        </div>
+        <EmptyState
+          icon={CircleCheck}
+          accent="emerald"
+          title="All caught up"
+          description="No action items right now. Check back after the next market scan."
+        />
       </div>
     );
   }
@@ -168,20 +177,25 @@ export default function ActionItems({ items }: ActionItemsProps) {
   return (
     <div className="rounded-lg border border-[var(--border-primary)] bg-[var(--bg-card)] p-4">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-[var(--text-primary)]">
-          Action Items
-        </h3>
-        <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
-          {sorted.filter((i) => i.priority === "high").length} urgent
-        </span>
+        <div className="flex items-center gap-2">
+          <Bell className="h-5 w-5 text-[var(--text-secondary)]" />
+          <h3 className="text-lg font-semibold text-[var(--text-primary)]">
+            Action Items
+          </h3>
+        </div>
+        {sorted.filter((i) => i.priority === "high").length > 0 && (
+          <span className="rounded-full bg-rose-500/10 px-2.5 py-0.5 text-xs font-medium text-rose-500">
+            {sorted.filter((i) => i.priority === "high").length} urgent
+          </span>
+        )}
       </div>
-      <motion.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
-        {sorted.map((item, idx) => (
-          <motion.div key={`${item.type}-${item.ticker}-${idx}`} variants={staggerItem}>
+      <m.div variants={staggerContainer} initial="initial" animate="animate" className="space-y-3">
+        {sorted.map((item) => (
+          <m.div key={`${item.type}-${item.ticker}`} variants={staggerItem}>
             <ActionItemCard item={item} />
-          </motion.div>
+          </m.div>
         ))}
-      </motion.div>
+      </m.div>
     </div>
   );
 }
