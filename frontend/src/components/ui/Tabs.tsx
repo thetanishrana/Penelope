@@ -1,3 +1,4 @@
+import { useRef, useCallback } from "react";
 import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -14,11 +15,44 @@ export interface TabsProps {
 }
 
 export default function Tabs({ tabs, value, onChange }: TabsProps) {
+  const tablistRef = useRef<HTMLDivElement>(null);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const currentIndex = tabs.findIndex((t) => t.value === value);
+      let nextIndex: number | null = null;
+
+      if (e.key === "ArrowRight") {
+        nextIndex = (currentIndex + 1) % tabs.length;
+      } else if (e.key === "ArrowLeft") {
+        nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+      } else if (e.key === "Home") {
+        nextIndex = 0;
+      } else if (e.key === "End") {
+        nextIndex = tabs.length - 1;
+      }
+
+      if (nextIndex !== null) {
+        e.preventDefault();
+        const tab = tabs[nextIndex];
+        if (tab) {
+          onChange(tab.value);
+          const buttons = tablistRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+          buttons?.[nextIndex]?.focus();
+        }
+      }
+    },
+    [tabs, value, onChange],
+  );
+
   return (
-    <div className="flex gap-1">
+    <div ref={tablistRef} role="tablist" className="flex gap-1" onKeyDown={handleKeyDown}>
       {tabs.map((tab) => (
         <button
           key={tab.value}
+          role="tab"
+          aria-selected={value === tab.value}
+          tabIndex={value === tab.value ? 0 : -1}
           onClick={() => onChange(tab.value)}
           className={cn(
             "relative flex items-center gap-1.5 rounded-md px-4 py-2 text-sm font-medium transition-colors",

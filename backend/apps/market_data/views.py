@@ -124,7 +124,7 @@ class StockViewSet(viewsets.ReadOnlyModelViewSet):
         api_key = getattr(request.user, "polygon_api_key", "") or ""
         if not api_key:
             return Response(
-                {"error": {"code": "no_api_key", "message": "Please add your Polygon.io API key in Profile settings."}},
+                {"error": {"code": "no_api_key", "message": "Please add your Massive API key in Settings."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
