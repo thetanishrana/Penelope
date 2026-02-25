@@ -138,7 +138,7 @@ export default function Login() {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => setError("Google sign-in failed.")}
-              width="100%"
+              width={400}
               text="signin_with"
             />
           </div>

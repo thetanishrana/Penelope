@@ -309,11 +309,11 @@ def _build_portfolio_summary(user, positions: list[dict[str, Any]]) -> dict[str,
     available_risk = float(risk_budget - active_risk)
 
     return {
-        "total_value": round(total_value, 2),
-        "daily_pnl": round(daily_pnl, 2),
-        "daily_pnl_percent": round(daily_pnl_percent, 2),
+        "total_value": float(round(total_value, 2)),
+        "daily_pnl": float(round(daily_pnl, 2)),
+        "daily_pnl_percent": float(round(daily_pnl_percent, 2)),
         "open_positions": len(positions),
-        "available_risk": round(available_risk, 2),
+        "available_risk": float(round(available_risk, 2)),
     }
 
 

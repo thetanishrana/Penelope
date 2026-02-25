@@ -51,11 +51,11 @@ class MarketOverviewSerializer(serializers.Serializer):
 
 
 class PortfolioStatusSerializer(serializers.Serializer):
-    total_value = serializers.FloatField()
-    daily_pnl = serializers.FloatField()
-    daily_pnl_percent = serializers.FloatField()
-    open_positions = serializers.IntegerField()
-    available_risk = serializers.FloatField()
+    total_value = serializers.FloatField(required=False, default=0.0)
+    daily_pnl = serializers.FloatField(required=False, default=0.0)
+    daily_pnl_percent = serializers.FloatField(required=False, default=0.0)
+    open_positions = serializers.IntegerField(required=False, default=0)
+    available_risk = serializers.FloatField(required=False, default=0.0)
 
 
 class ActionItemSerializer(serializers.Serializer):
@@ -121,7 +121,7 @@ class BriefingSerializer(serializers.Serializer):
     """
 
     market_overview = MarketOverviewSerializer(required=False, default=dict)
-    portfolio_status = PortfolioStatusSerializer(required=False)
+    portfolio_status = PortfolioStatusSerializer(required=False, default=dict)
     action_items = serializers.ListField(
         child=ActionItemSerializer(), required=False, default=list
     )
