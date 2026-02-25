@@ -39,7 +39,7 @@ class User(AbstractUser):
         max_length=255,
         blank=True,
         default="",
-        help_text="User's personal Polygon.io API key.",
+        help_text="User's personal Massive (formerly Polygon.io) API key.",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

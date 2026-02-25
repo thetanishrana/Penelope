@@ -118,18 +118,21 @@ export default function FloatingSummary({ setup, planId, planStatus }: FloatingS
     warnings.push({ level: "warning", message: `${capitalPercent.toFixed(1)}% capital in one position.` });
   }
 
-  const canSave = selectedStock && entryPrice > 0 && stopLoss > 0 && shares > 0;
+  const canSave = selectedStock && entryPrice > 0 && stopLoss > 0 && targetPrice > 0 && targetPrice > entryPrice && shares > 0;
 
-  // Save hint for disabled state
   const saveHint = !selectedStock
     ? "Select a stock first"
     : entryPrice <= 0
       ? "Set an entry price"
       : stopLoss <= 0
         ? "Set a stop loss"
-        : shares <= 0
-          ? "Account too small for this risk level"
-          : null;
+        : targetPrice <= 0
+          ? "Set a target price"
+          : targetPrice <= entryPrice
+            ? "Target must be above entry"
+            : shares <= 0
+              ? "Account too small for this risk level"
+              : null;
 
   const rrColor = riskReward >= 2 ? "text-emerald-500" : riskReward >= 1 ? "text-amber-500" : "text-rose-500";
 

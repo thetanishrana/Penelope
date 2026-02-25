@@ -206,7 +206,7 @@ function ConnectedState({
             )}
             <div>
               <span className="text-sm font-medium text-[var(--text-primary)]">
-                Connected to Polygon.io
+                Connected to Massive
               </span>
               {polygonKeyHint && (
                 <span className="ml-2 font-data text-xs text-[var(--text-tertiary)]">
@@ -317,7 +317,7 @@ function DisconnectedState({
           </span>
         </div>
         <p className="text-xs text-[var(--text-tertiary)] leading-relaxed">
-          Connect your Polygon.io API key to enable real-time market data,
+          Connect your Massive API key to enable real-time market data,
           technical indicators, setup discovery, and market index tracking.
         </p>
       </div>
@@ -338,7 +338,7 @@ function DisconnectedState({
       <div className="flex items-center gap-1.5 text-xs">
         <span className="text-[var(--text-tertiary)]">Don't have a key?</span>
         <a
-          href="https://polygon.io"
+          href="https://massive.com"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-accent hover:underline"
@@ -392,7 +392,7 @@ function KeyInput({
                   ? "border-accent/50 focus:border-accent focus:ring-accent/30"
                   : "border-[var(--border-primary)] focus:border-accent focus:ring-accent",
             )}
-            placeholder="Enter your Polygon.io API key"
+            placeholder="Enter your Massive API key"
             autoComplete="off"
             disabled={isValidating}
           />

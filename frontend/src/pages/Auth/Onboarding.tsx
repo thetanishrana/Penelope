@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, DollarSign, Shield, Grid3X3 } from "lucid
 import { cn, formatCurrency } from "@/lib/utils";
 import { useUpdateProfile } from "@/api/endpoints";
 import { useAuthStore } from "@/stores/authStore";
+import { useToastStore } from "@/stores/toastStore";
 
 const SECTORS = [
   "Communication Services",
@@ -62,8 +63,7 @@ export default function Onboarding() {
       setUser(updatedUser);
       navigate({ to: "/", replace: true });
     } catch {
-      // Fallback: navigate anyway
-      navigate({ to: "/", replace: true });
+      useToastStore.getState().addToast("error", "Failed to save preferences. Please try again.");
     }
   }
 

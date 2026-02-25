@@ -110,7 +110,7 @@ export default function MarketOverview({ indices, marketBreadth, trendStatus }: 
           Market data unavailable
         </p>
         <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-          Check your Polygon API key in Profile settings.
+          Check your API key in Settings.
         </p>
       </div>
     );

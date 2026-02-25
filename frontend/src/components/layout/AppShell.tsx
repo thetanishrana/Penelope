@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { m, AnimatePresence } from "framer-motion";
 import {
@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui";
 import { dropdownVariants } from "@/components/motion";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
@@ -124,12 +125,28 @@ export function AppShell({ children }: AppShellProps) {
   const { data: unreadAlerts } = usePriceAlerts(true);
   const unreadCount = unreadAlerts?.results?.length ?? 0;
 
+  const queryClient = useQueryClient();
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close user menu on outside click
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [userMenuOpen]);
+
   function handleLogout() {
     const { refreshToken } = useAuthStore.getState();
     if (refreshToken) {
       logoutMutation.mutate(refreshToken);
     }
     logout();
+    queryClient.clear();
     navigate({ to: "/login" });
   }
 
@@ -301,7 +318,7 @@ export function AppShell({ children }: AppShellProps) {
           )}
 
           {/* User menu */}
-          <div className="relative">
+          <div className="relative" ref={userMenuRef}>
             <button
               onClick={() => setUserMenuOpen(!userMenuOpen)}
               className={cn(

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -56,14 +56,15 @@ export default function WatchlistStockDetail() {
     initialized: false,
   });
 
-  // Initialize alert values once watchlistItem is available
-  if (watchlistItem && !alerts.initialized) {
-    setAlerts({
-      above: watchlistItem.alert_price_above?.toString() ?? "",
-      below: watchlistItem.alert_price_below?.toString() ?? "",
-      initialized: true,
-    });
-  }
+  useEffect(() => {
+    if (watchlistItem && !alerts.initialized) {
+      setAlerts({
+        above: watchlistItem.alert_price_above?.toString() ?? "",
+        below: watchlistItem.alert_price_below?.toString() ?? "",
+        initialized: true,
+      });
+    }
+  }, [watchlistItem, alerts.initialized]);
 
   const bars = (barsData ?? []).map((bar) => ({
     time: bar.time,

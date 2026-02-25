@@ -25,8 +25,12 @@ class ErrorBoundary extends Component<
             </p>
             <pre className="mb-4 whitespace-pre-wrap rounded-md bg-[var(--bg-tertiary)] p-3 text-left text-xs text-rose-400">
               {this.state.error?.message}
-              {"\n"}
-              {this.state.error?.stack?.split("\n").slice(1, 5).join("\n")}
+              {import.meta.env.DEV && (
+                <>
+                  {"\n"}
+                  {this.state.error?.stack?.split("\n").slice(1, 5).join("\n")}
+                </>
+              )}
             </pre>
             <button
               onClick={() => {

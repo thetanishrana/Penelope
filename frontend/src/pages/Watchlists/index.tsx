@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Eye, Plus } from "lucide-react";
+import { Eye, Plus, RefreshCw } from "lucide-react";
 import {
   useWatchlists,
   useCreateWatchlist,
@@ -13,7 +13,7 @@ import WatchlistHeader from "./WatchlistHeader";
 import WatchlistItemList from "./WatchlistItemList";
 
 export default function Watchlists() {
-  const { data, isLoading, error } = useWatchlists();
+  const { data, isLoading, error, refetch } = useWatchlists();
   const createWatchlist = useCreateWatchlist();
   const updateWatchlist = useUpdateWatchlist();
   const deleteWatchlist = useDeleteWatchlist();
@@ -101,6 +101,15 @@ export default function Watchlists() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Please check your connection and try again.
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<RefreshCw className="h-4 w-4" />}
+            onClick={() => refetch()}
+            className="mt-3"
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );

@@ -30,12 +30,19 @@ export default function Register() {
         password,
         password_confirm: passwordConfirm,
       });
+      queryClient.clear();
       login(result.tokens.access, result.tokens.refresh);
       setUser(result.user);
-      queryClient.removeQueries({ queryKey: ["user", "current"] });
       navigate({ to: "/", replace: true });
-    } catch {
-      setError("Registration failed. Email may already be in use.");
+    } catch (err) {
+      const axiosErr = err as { response?: { status?: number } };
+      if (!axiosErr.response) {
+        setError("Network error. Please check your connection.");
+      } else if (axiosErr.response.status && axiosErr.response.status >= 500) {
+        setError("Server error. Please try again later.");
+      } else {
+        setError("Registration failed. Email may already be in use.");
+      }
     }
   }
 

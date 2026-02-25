@@ -352,6 +352,7 @@ export function useCreateTradePlan() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.briefing.daily });
     },
   });
 }
@@ -396,6 +397,7 @@ export function useActivatePlan() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.briefing.daily });
       queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
     },
   });
@@ -422,6 +424,7 @@ export function useClosePlan() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.tradePlans.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.briefing.daily });
       queryClient.setQueryData(queryKeys.tradePlans.detail(data.id), data);
     },
   });
