@@ -5,7 +5,7 @@ Uses technical indicators (ATR, EMAs, swing lows/highs) from DailyBar
 to generate intelligent level suggestions based on setup type.
 """
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from apps.market_data.models import DailyBar, Stock
 
@@ -34,7 +34,6 @@ class SuggestLevelsService:
         latest = bars[0]
         atr = float(latest.atr_14) if latest.atr_14 else None
         ema_20 = float(latest.ema_20) if latest.ema_20 else None
-        ema_50 = float(latest.ema_50) if latest.ema_50 else None
         entry = float(entry_price)
 
         # Swing low/high over lookback period
@@ -100,12 +99,12 @@ class SuggestLevelsService:
                 reason = f"EMA-20 below entry; defaulting to 2:1 R:R ({target:.2f})"
         elif setup_type == "BREAKOUT":
             target = entry + 2 * risk
-            reason = f"2x risk measured move above entry"
+            reason = "2x risk measured move above entry"
         elif setup_type == "PULLBACK_MA":
             target = min(swing_high, entry + 2 * risk)
             reason = f"Min of swing high ({swing_high:.2f}) and 2x risk"
         else:
             target = entry + 2 * risk
-            reason = f"Default 2:1 R:R target"
+            reason = "Default 2:1 R:R target"
 
         return target, reason
