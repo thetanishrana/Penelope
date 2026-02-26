@@ -15,6 +15,7 @@ interface ToastState {
 }
 
 let nextId = 0;
+const timeoutIds = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
@@ -25,15 +26,21 @@ export const useToastStore = create<ToastState>((set) => ({
       toasts: [...state.toasts, { id, type, message }],
     }));
 
-    // Auto-dismiss after 4 seconds
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
+      timeoutIds.delete(id);
       set((state) => ({
         toasts: state.toasts.filter((t) => t.id !== id),
       }));
     }, 4000);
+    timeoutIds.set(id, timeoutId);
   },
 
   removeToast: (id) => {
+    const timeoutId = timeoutIds.get(id);
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+      timeoutIds.delete(id);
+    }
     set((state) => ({
       toasts: state.toasts.filter((t) => t.id !== id),
     }));

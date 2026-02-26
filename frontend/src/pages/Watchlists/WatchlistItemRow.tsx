@@ -194,9 +194,11 @@ export default function WatchlistItemRow({
   if (view === "card") {
     return (
       <>
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={handleNavigate}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") handleNavigate(); }}
           className="group w-full cursor-pointer rounded-xl border border-[var(--border-primary)] bg-[var(--bg-card)] p-3 text-left transition-all hover:bg-[var(--bg-tertiary)] active:scale-[0.98]"
         >
           {/* Top row: stock info + price */}
@@ -285,7 +287,7 @@ export default function WatchlistItemRow({
               )}
             </div>
           </div>
-        </button>
+        </div>
         {modals}
       </>
     );

@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Briefcase } from "lucide-react";
+import { Briefcase, RefreshCw } from "lucide-react";
 import { useTradePlans } from "@/api/endpoints";
-import { Tabs, PageHeader } from "@/components/ui";
+import { Tabs, Pagination, PageHeader, Button } from "@/components/ui";
 import RiskSummary from "./RiskSummary";
 import PlanList from "./PlanList";
 import AnalyticsDashboard from "./AnalyticsDashboard";
 
 type TabValue = "all" | "PLANNED" | "ACTIVE" | "closed" | "analytics";
+
+const PAGE_SIZE = 20;
 
 const TABS: { value: string; label: string }[] = [
   { value: "all", label: "All" },
@@ -18,10 +20,13 @@ const TABS: { value: string; label: string }[] = [
 
 export default function Portfolio() {
   const [activeTab, setActiveTab] = useState<TabValue>("all");
+  const [page, setPage] = useState(1);
 
-  const { data, isLoading, error } = useTradePlans();
+  const { data, isLoading, error, refetch } = useTradePlans({ page });
 
   const allPlans = data?.results ?? [];
+  const totalCount = data?.count ?? 0;
+  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   const filteredPlans =
     activeTab === "all"
@@ -58,6 +63,11 @@ export default function Portfolio() {
     count: tabCounts[tab.value],
   }));
 
+  function handleTabChange(v: string) {
+    setActiveTab(v as TabValue);
+    setPage(1);
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -91,6 +101,15 @@ export default function Portfolio() {
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Please check your connection and try again.
           </p>
+          <Button
+            variant="outline"
+            size="sm"
+            icon={<RefreshCw className="h-4 w-4" />}
+            onClick={() => refetch()}
+            className="mt-3"
+          >
+            Retry
+          </Button>
         </div>
       </div>
     );
@@ -111,14 +130,25 @@ export default function Portfolio() {
         <Tabs
           tabs={tabsWithCounts}
           value={activeTab}
-          onChange={(v) => setActiveTab(v as TabValue)}
+          onChange={handleTabChange}
         />
       </div>
 
       {activeTab === "analytics" ? (
         <AnalyticsDashboard />
       ) : (
-        <PlanList plans={filteredPlans} isLoading={isLoading} />
+        <>
+          <PlanList plans={filteredPlans} isLoading={isLoading} />
+          {totalPages > 1 && (
+            <div className="mt-4">
+              <Pagination
+                page={page}
+                totalPages={totalPages}
+                onPageChange={setPage}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );

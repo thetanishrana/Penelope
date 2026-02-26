@@ -18,10 +18,18 @@ export default function Login() {
   const { login, setUser } = useAuthStore();
 
   function handleSuccess(result: { user: User; tokens: { access: string; refresh: string } }) {
+    queryClient.clear();
     login(result.tokens.access, result.tokens.refresh);
     setUser(result.user);
-    queryClient.removeQueries({ queryKey: ["user", "current"] });
     navigate({ to: "/", replace: true });
+  }
+
+  function getErrorMessage(err: unknown, fallback: string): string {
+    const axiosErr = err as { response?: { status?: number } };
+    if (!axiosErr.response) return "Network error. Please check your connection.";
+    const status = axiosErr.response.status;
+    if (status && status >= 500) return "Server error. Please try again later.";
+    return fallback;
   }
 
   async function handleGoogleSuccess(response: CredentialResponse) {
@@ -30,8 +38,8 @@ export default function Login() {
     try {
       const result = await googleSignIn.mutateAsync(response.credential);
       handleSuccess(result);
-    } catch {
-      setError("Google sign-in failed. Please try again.");
+    } catch (err) {
+      setError(getErrorMessage(err, "Google sign-in failed. Please try again."));
     }
   }
 
@@ -41,8 +49,8 @@ export default function Login() {
     try {
       const result = await emailLogin.mutateAsync({ email, password });
       handleSuccess(result);
-    } catch {
-      setError("Invalid email or password.");
+    } catch (err) {
+      setError(getErrorMessage(err, "Invalid email or password."));
     }
   }
 
@@ -130,7 +138,7 @@ export default function Login() {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => setError("Google sign-in failed.")}
-              width="100%"
+              width={400}
               text="signin_with"
             />
           </div>

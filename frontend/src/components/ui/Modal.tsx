@@ -1,4 +1,4 @@
-import { useEffect, useCallback, type ReactNode } from "react";
+import { useEffect, useCallback, useRef, type ReactNode } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,6 +19,8 @@ const maxWidthStyles: Record<NonNullable<ModalProps["maxWidth"]>, string> = {
   lg: "max-w-lg",
 };
 
+const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export default function Modal({
   open,
   onClose,
@@ -27,21 +29,51 @@ export default function Modal({
   footer,
   maxWidth = "sm",
 }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = title ? "modal-title" : undefined;
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        onClose();
+        return;
+      }
+      // Focus trap: constrain Tab key within the modal
+      if (e.key === "Tab" && panelRef.current) {
+        const focusable = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first && last) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last && first) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     },
     [onClose],
   );
 
   useEffect(() => {
     if (open) {
+      previousFocusRef.current = document.activeElement as HTMLElement;
       document.addEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "hidden";
+      // Focus the first focusable element inside the modal
+      requestAnimationFrame(() => {
+        const first = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+        first?.focus();
+      });
     }
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
+      // Restore focus on close
+      if (!open) return;
+      previousFocusRef.current?.focus();
     };
   }, [open, handleKeyDown]);
 
@@ -65,17 +97,19 @@ export default function Modal({
             initial="initial"
             animate="animate"
             exit="exit"
+            ref={panelRef}
             className={cn(
               "relative mx-4 w-full rounded-lg border border-[var(--border-secondary)] bg-[var(--bg-card)] p-4",
               maxWidthStyles[maxWidth],
             )}
             role="dialog"
             aria-modal="true"
+            aria-labelledby={titleId}
           >
             {/* Header */}
             {title && (
               <div className="mb-4 flex items-center justify-between">
-                <h4 className="text-lg font-semibold text-[var(--text-primary)]">
+                <h4 id={titleId} className="text-lg font-semibold text-[var(--text-primary)]">
                   {title}
                 </h4>
                 <button
