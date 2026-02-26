@@ -153,6 +153,7 @@ export const queryKeys = {
    ═══════════════════════════════════════════════ */
 
 export function useStocks(params?: StockParams) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.stocks.list(params),
     queryFn: async () => {
@@ -162,6 +163,7 @@ export function useStocks(params?: StockParams) {
       );
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
@@ -169,6 +171,7 @@ export function useStock(
   ticker: string,
   options?: Partial<UseQueryOptions<Stock>>,
 ) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.stocks.detail(ticker),
     queryFn: async () => {
@@ -177,12 +180,13 @@ export function useStock(
     },
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
-    enabled: !!ticker,
+    enabled: isAuthenticated && !!ticker,
     ...options,
   });
 }
 
 export function useStockCatalysts(ticker: string) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.stocks.catalysts(ticker),
     queryFn: async () => {
@@ -191,11 +195,12 @@ export function useStockCatalysts(ticker: string) {
       );
       return data;
     },
-    enabled: !!ticker,
+    enabled: isAuthenticated && !!ticker,
   });
 }
 
 export function useStockBars(ticker: string) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.stocks.bars(ticker),
     queryFn: async () => {
@@ -206,7 +211,7 @@ export function useStockBars(ticker: string) {
     },
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
-    enabled: !!ticker,
+    enabled: isAuthenticated && !!ticker,
   });
 }
 
@@ -232,6 +237,7 @@ export function useFetchStockBars() {
    ═══════════════════════════════════════════════ */
 
 export function useSetups(filters?: SetupFilters) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.setups.list(filters),
     queryFn: async () => {
@@ -258,10 +264,12 @@ export function useSetups(filters?: SetupFilters) {
     },
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
+    enabled: isAuthenticated,
   });
 }
 
 export function useSetup(id: number) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.setups.detail(id),
     queryFn: async () => {
@@ -269,11 +277,12 @@ export function useSetup(id: number) {
       return data;
     },
     staleTime: 5 * 60 * 1000,
-    enabled: id > 0,
+    enabled: isAuthenticated && id > 0,
   });
 }
 
 export function useSetupChartData(id: number, options?: { enabled?: boolean }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.setups.chartData(id),
     queryFn: async () => {
@@ -284,11 +293,12 @@ export function useSetupChartData(id: number, options?: { enabled?: boolean }) {
     },
     staleTime: Infinity,
     gcTime: 24 * 60 * 60 * 1000,
-    enabled: id > 0 && (options?.enabled ?? true),
+    enabled: isAuthenticated && id > 0 && (options?.enabled ?? true),
   });
 }
 
 export function useSectorSummary() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.setups.sectorSummary,
     queryFn: async () => {
@@ -298,6 +308,7 @@ export function useSectorSummary() {
       return data;
     },
     staleTime: 5 * 60 * 1000,
+    enabled: isAuthenticated,
   });
 }
 
@@ -306,6 +317,7 @@ export function useSectorSummary() {
    ═══════════════════════════════════════════════ */
 
 export function useTradePlans(filters?: TradePlanFilters) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.tradePlans.list(filters),
     queryFn: async () => {
@@ -315,10 +327,12 @@ export function useTradePlans(filters?: TradePlanFilters) {
       );
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
 export function useTradePlan(id: number) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.tradePlans.detail(id),
     queryFn: async () => {
@@ -327,7 +341,7 @@ export function useTradePlan(id: number) {
       );
       return data;
     },
-    enabled: id > 0,
+    enabled: isAuthenticated && id > 0,
   });
 }
 
@@ -477,6 +491,7 @@ export function useSuggestLevels() {
 }
 
 export function useRiskSummary() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.tradePlans.riskSummary,
     queryFn: async () => {
@@ -485,10 +500,12 @@ export function useRiskSummary() {
       );
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
 export function usePortfolioAnalytics() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.tradePlans.analytics,
     queryFn: async () => {
@@ -498,6 +515,7 @@ export function usePortfolioAnalytics() {
       return data;
     },
     staleTime: 5 * 60 * 1000,
+    enabled: isAuthenticated,
   });
 }
 
@@ -506,6 +524,7 @@ export function usePortfolioAnalytics() {
    ═══════════════════════════════════════════════ */
 
 export function useBriefing() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.briefing.daily,
     queryFn: async () => {
@@ -514,10 +533,12 @@ export function useBriefing() {
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
     refetchInterval: 5 * 60 * 1000, // auto-refresh every 5 minutes
+    enabled: isAuthenticated,
   });
 }
 
 export function useMarketIndices() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.briefing.marketIndices,
     queryFn: async () => {
@@ -528,6 +549,7 @@ export function useMarketIndices() {
     },
     staleTime: 30_000,
     refetchInterval: 60_000,
+    enabled: isAuthenticated,
   });
 }
 
@@ -536,6 +558,7 @@ export function useMarketIndices() {
    ═══════════════════════════════════════════════ */
 
 export function useWatchlists() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.watchlists.list,
     queryFn: async () => {
@@ -543,17 +566,19 @@ export function useWatchlists() {
         await apiClient.get<PaginatedResponse<Watchlist>>(ENDPOINTS.WATCHLISTS);
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
 export function useWatchlist(id: number) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.watchlists.detail(id),
     queryFn: async () => {
       const { data } = await apiClient.get<Watchlist>(ENDPOINTS.WATCHLIST(id));
       return data;
     },
-    enabled: id > 0,
+    enabled: isAuthenticated && id > 0,
   });
 }
 
@@ -684,6 +709,7 @@ export function useUpdateWatchlistItem() {
    ═══════════════════════════════════════════════ */
 
 export function useBacktests() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.backtests.list,
     queryFn: async () => {
@@ -692,10 +718,12 @@ export function useBacktests() {
       );
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
 export function useBacktest(id: number) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.backtests.detail(id),
     queryFn: async () => {
@@ -704,7 +732,7 @@ export function useBacktest(id: number) {
       );
       return data;
     },
-    enabled: id > 0,
+    enabled: isAuthenticated && id > 0,
     refetchInterval: (query) => {
       const status = query.state.data?.status;
       if (status === "PENDING" || status === "RUNNING") return 3000;
@@ -714,6 +742,7 @@ export function useBacktest(id: number) {
 }
 
 export function useBacktestTrades(id: number, page?: number) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.backtests.trades(id, page),
     queryFn: async () => {
@@ -723,7 +752,7 @@ export function useBacktestTrades(id: number, page?: number) {
       );
       return data;
     },
-    enabled: id > 0,
+    enabled: isAuthenticated && id > 0,
   });
 }
 
@@ -762,6 +791,7 @@ export function useDeleteBacktest() {
    ═══════════════════════════════════════════════ */
 
 export function usePriceAlerts(unread?: boolean) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.priceAlerts.list(unread),
     queryFn: async () => {
@@ -772,6 +802,7 @@ export function usePriceAlerts(unread?: boolean) {
       );
       return data;
     },
+    enabled: isAuthenticated,
   });
 }
 
@@ -851,6 +882,7 @@ export function useGoogleSignIn() {
 }
 
 export function useCurrentUser(options?: { enabled?: boolean }) {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   return useQuery({
     queryKey: queryKeys.user.current,
     queryFn: async () => {
@@ -858,7 +890,7 @@ export function useCurrentUser(options?: { enabled?: boolean }) {
       return data;
     },
     retry: false,
-    enabled: options?.enabled ?? true,
+    enabled: isAuthenticated && (options?.enabled ?? true),
   });
 }
 
