@@ -89,4 +89,3 @@ class PlanGeneratorService:
         )
 
         return trade_plan
-
