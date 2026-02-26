@@ -32,7 +32,7 @@ backfill:
 
 lint:
 	docker compose -f infra/docker-compose.yml exec backend flake8 .
-	cd frontend && npm run lint
+	cd frontend && bun run lint
 
 format:
 	docker compose -f infra/docker-compose.yml exec backend black .

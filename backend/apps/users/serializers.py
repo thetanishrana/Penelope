@@ -84,17 +84,17 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             resp.raise_for_status()
         except http_requests.ConnectionError:
             raise serializers.ValidationError(
-                "Could not reach Polygon.io. Please check your connection."
+                "Could not reach Massive. Please check your connection."
             )
         except http_requests.Timeout:
             raise serializers.ValidationError(
-                "Could not reach Polygon.io. Please check your connection."
+                "Could not reach Massive. Please check your connection."
             )
         except serializers.ValidationError:
             raise
         except http_requests.RequestException:
             raise serializers.ValidationError(
-                "Could not reach Polygon.io. Please check your connection."
+                "Could not reach Massive. Please check your connection."
             )
         return value
 

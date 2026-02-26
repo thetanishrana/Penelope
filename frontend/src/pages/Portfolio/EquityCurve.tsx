@@ -24,9 +24,9 @@ export default function EquityCurve({ data }: EquityCurveProps) {
     const container = containerRef.current;
     if (!container || data.length === 0) return;
 
-    const bg = getCSSVar(container, "--bg-card") || "#09090b";
-    const text = getCSSVar(container, "--text-secondary") || "#a1a1aa";
-    const border = getCSSVar(container, "--border-primary") || "#27272a";
+    const bg = getCSSVar(container, "--bg-card") || (document.documentElement.dataset.theme === "light" ? "#ffffff" : "#09090b");
+    const text = getCSSVar(container, "--text-secondary") || (document.documentElement.dataset.theme === "light" ? "#52525b" : "#a1a1aa");
+    const border = getCSSVar(container, "--border-primary") || (document.documentElement.dataset.theme === "light" ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.06)");
 
     const chart = createChart(container, {
       width: container.clientWidth,
