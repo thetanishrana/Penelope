@@ -150,58 +150,6 @@ class DataIngestionService:
 
         return {"bars_fetched": bars_fetched, "indicators_computed": indicators_computed}
 
-    def fetch_bars_for_stock(self, stock: Stock, days: int = 365) -> dict:
-        """
-        Fetch historical bars for a single stock on demand.
-
-        Used when a user selects a stock in the Trade Planner but no bars
-        exist yet in the database.  Uses the configured provider (yfinance
-        or Polygon) via the provider abstraction.
-        """
-        from apps.market_data.services.providers.base import BarData
-        from apps.market_data.services.providers.factory import get_provider
-
-        end_date = timezone.localdate()
-        start_date = end_date - timedelta(days=days)
-
-        logger.info("On-demand fetch for %s (%d days).", stock.ticker, days)
-
-        provider = get_provider()
-        bar_data_list: list[BarData] = provider.get_daily_bars(
-            stock.ticker, start_date, end_date
-        )
-
-        daily_bars = [
-            DailyBar(
-                stock=stock,
-                time=bd.date,
-                open=bd.open,
-                high=bd.high,
-                low=bd.low,
-                close=bd.close,
-                volume=bd.volume,
-            )
-            for bd in bar_data_list
-        ]
-
-        if daily_bars:
-            self._upsert_bars(daily_bars)
-
-        bars_fetched = len(daily_bars)
-        indicators_computed = 0
-
-        if bars_fetched >= 50:
-            indicators_computed = IndicatorService().compute_all_indicators(stock)
-
-        logger.info(
-            "On-demand fetch for %s complete: %d bars, %d indicators.",
-            stock.ticker,
-            bars_fetched,
-            indicators_computed,
-        )
-
-        return {"bars_fetched": bars_fetched, "indicators_computed": indicators_computed}
-
     def backfill(self, days: int = 365, ticker_limit: Optional[int] = None) -> dict:
         """
         Download *days* worth of historical data for backtesting.
