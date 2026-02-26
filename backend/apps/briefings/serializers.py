@@ -69,9 +69,9 @@ class BriefingStockSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     ticker = serializers.CharField()
     name = serializers.CharField()
-    exchange = serializers.CharField(required=False, default="")
-    sector = serializers.CharField(required=False, default="")
-    industry = serializers.CharField(required=False, default="")
+    exchange = serializers.CharField(required=False, default="", allow_blank=True)
+    sector = serializers.CharField(required=False, default="", allow_blank=True)
+    industry = serializers.CharField(required=False, default="", allow_blank=True)
     market_cap = serializers.FloatField(required=False, default=0)
     is_active = serializers.BooleanField(required=False, default=True)
 
