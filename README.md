@@ -21,6 +21,28 @@ Penelope is a full-stack swing trading assistant that consolidates your entire p
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td><strong>Morning Briefing</strong><br/><img src="docs/screenshots/briefing.png" width="440"/></td>
+    <td><strong>Top Setups &amp; Catalysts</strong><br/><img src="docs/screenshots/briefing-setups.png" width="440"/></td>
+  </tr>
+  <tr>
+    <td><strong>Setup Discovery</strong><br/><img src="docs/screenshots/discover.png" width="440"/></td>
+    <td><strong>Trade Planner</strong><br/><img src="docs/screenshots/trade-planner.png" width="440"/></td>
+  </tr>
+  <tr>
+    <td><strong>Portfolio</strong><br/><img src="docs/screenshots/portfolio.png" width="440"/></td>
+    <td><strong>Watchlists</strong><br/><img src="docs/screenshots/watchlists.png" width="440"/></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><strong>Backtest</strong><br/><img src="docs/screenshots/backtest.png" width="600"/></td>
+  </tr>
+</table>
+
+---
+
 ## Features
 
 ### Morning Briefing
