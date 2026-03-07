@@ -72,7 +72,12 @@ celerybeat.pid
 *.bak
 *.tmp
 
-#docs/
+# Internal dev session logs
+docs/session_summary_*.md
+docs/session-summary-*.md
+
+# PDFs and internal docs
+*.pdf
+docs/forAd.md
 
 CLAUDE.md
-# docs/session_summary_2026-02-15.md
