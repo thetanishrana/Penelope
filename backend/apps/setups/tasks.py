@@ -78,3 +78,25 @@ def run_setup_discovery(self, scan_date_str: Optional[str] = None) -> dict:
 
     logger.info("Setup discovery complete: %s", result)
     return result
+
+
+@shared_task(
+    name="apps.setups.tasks.retrain_ml_model",
+    bind=True,
+    max_retries=1,
+    acks_late=True,
+    ignore_result=True,
+)
+def retrain_ml_model(self) -> dict:
+    """Retrain the ML win-rate classifier on latest BacktestTrade outcomes."""
+    from apps.setups.services.ml_scorer import MLScoringService
+
+    logger.info("Celery task retrain_ml_model started.")
+    try:
+        result = MLScoringService().train_and_save()
+    except Exception as exc:
+        logger.exception("ML model retraining failed.")
+        raise self.retry(exc=exc)
+
+    logger.info("ML model retrain complete: %s", result)
+    return result

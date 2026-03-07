@@ -30,6 +30,12 @@ BASELINE_WIN_RATES: dict[str, float] = {
 # Default win rate for any unknown setup type.
 DEFAULT_WIN_RATE = 0.50
 
+# Setup types that represent short-side trades.
+_SHORT_SETUP_TYPES: frozenset[str] = frozenset({
+    SetupType.BEARISH_ENGULFING,
+    SetupType.BREAKDOWN,
+})
+
 
 class ScoringService:
     """
@@ -65,15 +71,28 @@ class ScoringService:
         # ---- Pattern quality ----
         pattern_quality = max(min(pattern_result.pattern_quality, 100.0), 0.0)
 
-        # ---- Historical win rate ----
-        historical_win_rate = BASELINE_WIN_RATES.get(setup_type, DEFAULT_WIN_RATE)
-
         # ---- Risk / reward ratio ----
         entry = pattern_result.suggested_entry
         stop = pattern_result.suggested_stop
         target = pattern_result.suggested_target
 
         risk_reward_ratio = self._compute_risk_reward(entry, stop, target)
+
+        # ---- Historical win rate (ML or baseline) ----
+        ml_probability = None
+        try:
+            from apps.setups.services.ml_scorer import MLScoringService
+            ml_probability = MLScoringService().predict_win_probability(
+                setup_type=setup_type,
+                confidence_score=pattern_quality,
+                risk_reward_ratio=risk_reward_ratio,
+                is_short=setup_type in _SHORT_SETUP_TYPES,
+            )
+        except Exception:
+            logger.debug("ML scoring unavailable, using baseline.", exc_info=True)
+
+        historical_win_rate = ml_probability if ml_probability is not None \
+            else BASELINE_WIN_RATES.get(setup_type, DEFAULT_WIN_RATE)
         normalized_rr = min(risk_reward_ratio * 25.0, 100.0)
 
         # ---- Composite ----

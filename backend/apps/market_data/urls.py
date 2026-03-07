@@ -9,6 +9,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.market_data.views import HealthCheckView, MarketIndicesView, StockViewSet
+from apps.market_data.views_sse import SSEStreamView
 
 app_name = "market_data"
 
@@ -19,4 +20,5 @@ urlpatterns = [
     path("", include(router.urls)),
     path("market-data/indices/", MarketIndicesView.as_view(), name="market-indices"),
     path("health/", HealthCheckView.as_view(), name="health-check"),
+    path("sse/stream/", SSEStreamView.as_view(), name="sse-stream"),
 ]

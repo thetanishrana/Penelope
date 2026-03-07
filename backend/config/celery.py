@@ -38,6 +38,10 @@ app.conf.beat_schedule = {
         "task": "apps.market_data.tasks.warm_market_indices_cache",
         "schedule": crontab(minute="*/4", hour="6-20", day_of_week="1-5"),
     },
+    "retrain-ml-model": {
+        "task": "apps.setups.tasks.retrain_ml_model",
+        "schedule": crontab(minute=0, hour=19, day_of_week="0"),  # Sunday 7 PM ET
+    },
 }
 
 app.conf.timezone = "America/New_York"

@@ -176,6 +176,15 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # ---------------------------------------------------------------------------
+# ML Model
+# ---------------------------------------------------------------------------
+
+ML_MODEL_DIR = BASE_DIR / "ml_models"
+ML_MODEL_PATH = ML_MODEL_DIR / "win_rate_classifier.joblib"
+ML_MIN_TRAINING_SAMPLES = 50   # cold-start guard; fall back to baselines below this
+ML_FEATURE_VERSION = 1         # bump to force retraining after feature changes
+
+# ---------------------------------------------------------------------------
 # Default primary key field type
 # ---------------------------------------------------------------------------
 
@@ -255,10 +264,12 @@ CORS_ALLOW_CREDENTIALS = True
 # Cache
 # ---------------------------------------------------------------------------
 
+REDIS_URL = env("REDIS_URL", default="redis://localhost:6379/0")
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": env("REDIS_URL", default="redis://localhost:6379/0"),
+        "LOCATION": REDIS_URL,
     },
     "briefings": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",

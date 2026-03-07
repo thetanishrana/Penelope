@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode, useCallback } from "react";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { m, AnimatePresence } from "framer-motion";
 import {
@@ -27,7 +27,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/authStore";
 import { useGuidanceStore } from "@/stores/guidanceStore";
 import { useThemeStore } from "@/stores/themeStore";
-import { useLogout, usePriceAlerts } from "@/api/endpoints";
+import { useLogout, usePriceAlerts, queryKeys } from "@/api/endpoints";
+import { useSSE } from "@/hooks/useSSE";
+import type { MarketIndex } from "@/types";
 import MobileNav from "./MobileNav";
 import CommandPalette from "./CommandPalette";
 import AlertsPanel from "./AlertsPanel";
@@ -123,9 +125,26 @@ export function AppShell({ children }: AppShellProps) {
   const navigate = useNavigate();
   const logoutMutation = useLogout();
   const { data: unreadAlerts } = usePriceAlerts(true);
-  const unreadCount = unreadAlerts?.results?.length ?? 0;
+  const [sseUnreadCount, setSseUnreadCount] = useState<number | null>(null);
+  const unreadCount = sseUnreadCount ?? (unreadAlerts?.results?.length ?? 0);
 
   const queryClient = useQueryClient();
+
+  useSSE({
+    onMarketIndices: useCallback(
+      (indices: MarketIndex[]) => {
+        queryClient.setQueryData(queryKeys.briefing.marketIndices, indices);
+      },
+      [queryClient],
+    ),
+    onAlertBadge: useCallback(
+      ({ unread_count }: { unread_count: number }) => {
+        setSseUnreadCount(unread_count);
+        queryClient.invalidateQueries({ queryKey: queryKeys.priceAlerts.all });
+      },
+      [queryClient],
+    ),
+  });
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   // Close user menu on outside click
@@ -239,7 +258,7 @@ export function AppShell({ children }: AppShellProps) {
           {collapsed ? (
             <Tooltip content="Price Alerts" side="right" className="w-full">
               <button
-                onClick={() => setAlertsPanelOpen(true)}
+                onClick={() => { setSseUnreadCount(null); setAlertsPanelOpen(true); }}
                 className="relative flex w-full items-center justify-center rounded-md px-2 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
                 aria-label="Price Alerts"
               >
@@ -253,7 +272,7 @@ export function AppShell({ children }: AppShellProps) {
             </Tooltip>
           ) : (
             <button
-              onClick={() => setAlertsPanelOpen(true)}
+              onClick={() => { setSseUnreadCount(null); setAlertsPanelOpen(true); }}
               className="relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors text-[var(--text-secondary)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--text-inverse)]"
               aria-label="Price Alerts"
             >

@@ -53,6 +53,7 @@ frontend/build/
 backend/ml/models/*.pkl
 backend/ml/models/*.joblib
 backend/ml/models/*.h5
+backend/ml_models/
 
 # Testing
 .coverage

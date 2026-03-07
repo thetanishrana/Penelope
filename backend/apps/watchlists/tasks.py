@@ -110,6 +110,7 @@ def check_price_alerts(self, target_date_str: Optional[str] = None) -> dict:
 
     if alerts_to_create:
         PriceAlert.objects.bulk_create(alerts_to_create, ignore_conflicts=True)
+        _publish_alert_events(alerts_to_create)
 
     logger.info(
         "Price alert check complete: checked=%d, triggered=%d.",
@@ -118,3 +119,31 @@ def check_price_alerts(self, target_date_str: Optional[str] = None) -> dict:
     )
 
     return {"checked": checked, "triggered": triggered, "date": str(target_date)}
+
+
+def _publish_alert_events(new_alerts: list) -> None:
+    """
+    Publish alert badge counts to the SSE Redis pub/sub channel.
+    One message per affected user, containing the total unread count.
+    Errors are swallowed so they never abort the alert task.
+    """
+    try:
+        import json
+        import redis as redis_lib
+        from django.conf import settings
+        from apps.watchlists.models import PriceAlert
+
+        user_ids = {alert.user_id for alert in new_alerts}
+        client = redis_lib.Redis.from_url(settings.REDIS_URL, decode_responses=True)
+
+        for uid in user_ids:
+            unread_count = PriceAlert.objects.filter(
+                user_id=uid, is_read=False
+            ).count()
+            payload = json.dumps({"user_id": uid, "unread_count": unread_count})
+            client.publish("sse:alert_badge", payload)
+            logger.debug(
+                "Published SSE alert_badge for user %s: unread=%d.", uid, unread_count
+            )
+    except Exception:
+        logger.debug("Failed to publish SSE alert badge events.", exc_info=True)
